@@ -1,0 +1,3259 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Chicken Typing Invaders - Bắn Gà Gõ Chữ Anh-Việt</title>
+    <!-- SheetJS CDN để đọc file Excel (.xlsx / .xls). Nếu offline sẽ báo lỗi tiếng Việt và gợi ý dùng .csv/.txt/.json -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+    <style>
+        /* =========================================================
+           1. BIẾN MÀU & THIẾT LẬP GIAO DIỆN KHÔNG GIAN NEON
+           ========================================================= */
+        :root {
+            --bg-dark: #060a17;
+            --panel-bg: rgba(12, 19, 38, 0.94);
+            --border-glow: rgba(56, 189, 248, 0.42);
+            --primary: #38bdf8;
+            --accent: #ffd166;
+            --neon-green: #39ff88;
+            --teal-meaning: #2dd4bf;
+            --danger: #f43f5e;
+            --purple: #c084fc;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-left: env(safe-area-inset-left, 0px);
+            --safe-right: env(safe-area-inset-right, 0px);
+            --vvh: 100dvh;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            overscroll-behavior: none;
+            background: radial-gradient(circle at top, #111c3d 0%, #040712 100%);
+            color: var(--text-main);
+            font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            touch-action: manipulation;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: var(--vvh);
+            padding: calc(4px + var(--safe-top)) calc(4px + var(--safe-right)) calc(4px + var(--safe-bottom)) calc(4px + var(--safe-left));
+        }
+
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Đảm bảo font-size >= 16px để iOS Safari/Chrome không tự phóng to màn hình */
+        input, textarea, select {
+            user-select: text;
+            -webkit-user-select: text;
+            font-size: 16px;
+        }
+
+        /* Khung chính */
+        .game-wrapper {
+            width: 100%;
+            max-width: 1160px;
+            height: 100%;
+            max-height: 920px;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-dark);
+            border: 1.5px solid var(--border-glow);
+            border-radius: 16px;
+            box-shadow: 0 0 40px rgba(56, 189, 248, 0.18), inset 0 0 24px rgba(0, 0, 0, 0.7);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* =========================================================
+           2. THANH HUD PHÍA TRÊN (GỌN & RESPONSIVE)
+           ========================================================= */
+        .hud-bar {
+            background: var(--panel-bg);
+            border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+            padding: 6px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            z-index: 25;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: nowrap;
+        }
+
+        .stat-pill {
+            background: rgba(24, 34, 58, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 10px;
+            padding: 3px 8px;
+            display: flex;
+            flex-direction: column;
+            min-width: 48px;
+            text-align: center;
+            line-height: 1.15;
+        }
+
+        .stat-label {
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+
+        .stat-value {
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .stat-value.score-val { color: var(--accent); }
+        .stat-value.wave-val { color: var(--purple); }
+        .stat-value.lives-val { color: var(--danger); letter-spacing: 1px; font-size: 12px; }
+
+        .speed-control-desktop {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(24, 34, 58, 0.92);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            padding: 3px 10px;
+            border-radius: 10px;
+        }
+
+        .speed-control-desktop label {
+            font-size: 11px;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .speed-badge {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--accent);
+            min-width: 34px;
+            text-align: right;
+        }
+
+        input[type="range"] {
+            accent-color: var(--primary);
+            cursor: pointer;
+            height: 24px;
+        }
+
+        .speed-toggle-mobile {
+            display: none;
+            align-items: center;
+            gap: 4px;
+            background: rgba(24, 34, 58, 0.95);
+            color: var(--accent);
+            border: 1px solid rgba(255, 209, 102, 0.48);
+            border-radius: 10px;
+            padding: 0 9px;
+            height: 36px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .speed-popover {
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 8px;
+            background: rgba(12, 19, 38, 0.98);
+            border: 1.5px solid var(--border-glow);
+            border-radius: 14px;
+            padding: 12px 14px;
+            width: 260px;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72);
+            z-index: 45;
+            display: none;
+        }
+
+        .speed-popover.open { display: block; }
+
+        .hud-btn {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            color: var(--text-main);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            border-radius: 10px;
+            padding: 0 9px;
+            min-height: 36px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+
+        .hud-btn:hover, .hud-btn:active {
+            border-color: var(--primary);
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+        }
+
+        .hud-btn.active-toggle {
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+            box-shadow: 0 0 10px rgba(57, 255, 136, 0.25);
+        }
+
+        /* =========================================================
+           3. VÙNG CANVAS, BANNER DỊCH NGHĨA & DẢI LỊCH SỬ TỪ
+           ========================================================= */
+        .canvas-container {
+            flex: 1;
+            min-height: 160px;
+            position: relative;
+            width: 100%;
+            overflow: hidden;
+            background: #040712;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: manipulation;
+        }
+
+        /* Khu vực hiển thị nghĩa dịch Anh -> Việt phía trên màn hình */
+        .translation-area {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 16;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            width: calc(100% - 16px);
+            max-width: 680px;
+            pointer-events: none;
+        }
+
+        /* Translation Banner chính */
+        .meaning-banner {
+            transform: translateY(-18px) scale(0.96);
+            opacity: 0;
+            background: linear-gradient(135deg, rgba(10, 18, 36, 0.96) 0%, rgba(18, 32, 56, 0.96) 100%);
+            border: 1.5px solid rgba(57, 255, 136, 0.78);
+            box-shadow: 0 0 24px rgba(57, 255, 136, 0.28), 0 8px 20px rgba(0, 0, 0, 0.55);
+            border-radius: 999px;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            max-width: 100%;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+            pointer-events: auto;
+        }
+
+        .meaning-banner.show {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+        }
+
+        .meaning-word {
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 14px;
+            font-weight: 900;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            flex-shrink: 0;
+        }
+
+        .meaning-arrow {
+            color: var(--primary);
+            font-weight: 900;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+
+        .meaning-text {
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--neon-green);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .banner-speak-btn {
+            background: rgba(56, 189, 248, 0.18);
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            color: var(--primary);
+            border-radius: 999px;
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            font-size: 13px;
+        }
+
+        /* Dải 2–3 từ vừa hạ gần nhất để không bị trôi khi bắn nhanh */
+        .recent-chips {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 5px;
+            max-width: 100%;
+        }
+
+        .meaning-chip {
+            background: rgba(12, 19, 38, 0.86);
+            border: 1px solid rgba(45, 212, 191, 0.42);
+            border-radius: 999px;
+            padding: 2px 10px;
+            font-size: 11px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        .meaning-chip .cw {
+            font-family: 'Consolas', monospace;
+            font-weight: 800;
+            color: var(--accent);
+        }
+
+        .meaning-chip .cm {
+            color: var(--teal-meaning);
+            font-weight: 700;
+        }
+
+        /* Nhắc nhẹ tắt Unikey/Telex khi phát hiện gõ có dấu */
+        .ime-tip {
+            position: absolute;
+            bottom: 54px;
+            right: 10px;
+            background: rgba(245, 158, 11, 0.18);
+            border: 1px solid rgba(255, 209, 102, 0.65);
+            color: #fde68a;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 10px;
+            z-index: 18;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: all 0.2s ease;
+            pointer-events: none;
+        }
+
+        .ime-tip.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* =========================================================
+           4. THANH TRẠNG THÁI GÕ TRỰC TIẾP (LIVE TYPING STRIP)
+           ========================================================= */
+        .live-typing-strip {
+            background: rgba(9, 14, 29, 0.94);
+            border-top: 1px solid rgba(56, 189, 248, 0.22);
+            padding: 4px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            min-height: 30px;
+            flex-shrink: 0;
+            z-index: 19;
+        }
+
+        .live-word-box {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .key-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            flex-shrink: 0;
+            transition: background 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+        }
+
+        .key-dot.ok {
+            background: var(--neon-green);
+            box-shadow: 0 0 10px var(--neon-green);
+            transform: scale(1.25);
+        }
+
+        .key-dot.err {
+            background: var(--danger);
+            box-shadow: 0 0 10px var(--danger);
+            transform: scale(1.25);
+        }
+
+        .live-word-chars {
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .live-word-chars .ch-done {
+            color: var(--neon-green);
+            text-shadow: 0 0 8px rgba(57, 255, 136, 0.5);
+        }
+
+        .live-word-chars .ch-next {
+            color: var(--accent);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            font-size: 17px;
+        }
+
+        .live-word-chars .ch-rest {
+            color: #e2e8f0;
+        }
+
+        .live-word-chars .ch-placeholder {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            letter-spacing: 0;
+        }
+
+        .live-metrics {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .metric-tag {
+            color: var(--primary);
+        }
+
+        .metric-tag.combo {
+            color: var(--neon-green);
+        }
+
+        /* =========================================================
+           5. THANH NHẬP CHỮ TỐI ƯU CHO BÀN PHÍM ẢO MOBILE
+           ========================================================= */
+        .typing-bar {
+            background: var(--panel-bg);
+            border-top: 1px solid rgba(56, 189, 248, 0.28);
+            padding: 6px 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            z-index: 20;
+        }
+
+        .typing-input-wrap {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .typing-input {
+            width: 100%;
+            height: 42px;
+            background: #0a1122;
+            border: 1.5px solid rgba(56, 189, 248, 0.45);
+            border-radius: 12px;
+            padding: 0 12px;
+            color: var(--text-main);
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-weight: 700;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .typing-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 12px rgba(255, 209, 102, 0.28);
+        }
+
+        .typing-input::placeholder {
+            color: var(--text-muted);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            font-weight: 500;
+            font-size: 13px;
+        }
+
+        .action-pill-btn {
+            height: 42px;
+            min-width: 44px;
+            padding: 0 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(24, 34, 58, 0.95);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+
+        .action-pill-btn.primary {
+            border-color: rgba(56, 189, 248, 0.6);
+            color: var(--primary);
+        }
+
+        .action-pill-btn.warn {
+            border-color: rgba(255, 209, 102, 0.55);
+            color: var(--accent);
+        }
+
+        /* =========================================================
+           6. OVERLAY & MODAL (BOTTOM-SHEET TRÊN MOBILE)
+           ========================================================= */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(4, 7, 18, 0.88);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            z-index: 35;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .overlay.hidden { display: none; }
+
+        .modal-card {
+            background: linear-gradient(165deg, rgba(15, 23, 42, 0.99) 0%, rgba(7, 11, 25, 1) 100%);
+            border: 2px solid var(--border-glow);
+            border-radius: 20px;
+            padding: 20px 22px;
+            max-width: 740px;
+            width: 100%;
+            max-height: 100%;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            box-shadow: 0 0 42px rgba(56, 189, 248, 0.25);
+        }
+
+        .modal-card.compact { max-width: 580px; }
+
+        .modal-header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+
+        .modal-close-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(30, 41, 59, 0.85);
+            color: var(--text-main);
+            font-size: 18px;
+            font-weight: 800;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .game-title {
+            font-size: 22px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            text-align: center;
+            background: linear-gradient(90deg, #38bdf8, #ffd166, #39ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .game-subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+            text-align: center;
+            margin: 4px 0 14px;
+            line-height: 1.4;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 10px 0 8px;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--primary);
+        }
+
+        .section-title.community { color: var(--purple); }
+
+        .deck-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .deck-card {
+            background: rgba(30, 41, 59, 0.72);
+            border: 1.5px solid rgba(148, 163, 184, 0.24);
+            border-radius: 12px;
+            padding: 10px 12px;
+            cursor: pointer;
+            transition: all 0.16s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .deck-card:hover { border-color: rgba(56, 189, 248, 0.65); }
+
+        .deck-card.selected {
+            background: rgba(56, 189, 248, 0.16);
+            border-color: var(--primary);
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.26);
+        }
+
+        .deck-name { font-size: 13px; font-weight: 800; color: var(--text-main); word-break: break-word; }
+
+        .deck-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .deck-count {
+            background: rgba(56, 189, 248, 0.18);
+            color: var(--primary);
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 10px;
+            flex-shrink: 0;
+        }
+
+        .deck-actions-row {
+            display: flex;
+            gap: 8px;
+            margin: 10px 0 12px;
+            flex-wrap: wrap;
+        }
+
+        .secondary-btn {
+            background: rgba(30, 41, 59, 0.92);
+            color: var(--text-main);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            border-radius: 12px;
+            padding: 10px 14px;
+            min-height: 44px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .secondary-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+        .gift-btn {
+            background: linear-gradient(90deg, rgba(192, 132, 252, 0.24), rgba(56, 189, 248, 0.24));
+            border: 1.5px solid var(--purple);
+            color: #f3e8ff;
+            flex: 1;
+        }
+
+        .primary-btn {
+            width: 100%;
+            min-height: 48px;
+            padding: 12px 18px;
+            font-size: 15px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            color: #040712;
+            background: linear-gradient(90deg, #38bdf8 0%, #39ff88 100%);
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.32);
+        }
+
+        .primary-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .setting-box {
+            background: rgba(30, 41, 59, 0.65);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 14px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+        }
+
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .preset-btns {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .preset-btn {
+            background: #1e293b;
+            color: var(--text-main);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 8px;
+            min-height: 36px;
+            padding: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .preset-btn.active {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        /* Form tạo bộ đề */
+        .form-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .form-group { margin-bottom: 10px; text-align: left; }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .form-input, .form-textarea {
+            width: 100%;
+            background: #0a1122;
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            border-radius: 10px;
+            padding: 9px 12px;
+            color: var(--text-main);
+            outline: none;
+            font-family: inherit;
+        }
+
+        .form-input:focus, .form-textarea:focus { border-color: var(--primary); }
+
+        .tabs-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin: 12px 0;
+        }
+
+        .tab-btn {
+            min-height: 44px;
+            padding: 6px 8px;
+            border-radius: 10px;
+            background: #1e293b;
+            border: 1.5px solid rgba(148, 163, 184, 0.25);
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .tab-btn.active {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .dropzone {
+            border: 2px dashed rgba(56, 189, 248, 0.55);
+            background: rgba(15, 23, 42, 0.72);
+            border-radius: 14px;
+            padding: 18px 14px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-bottom: 10px;
+        }
+
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--neon-green);
+            background: rgba(57, 255, 136, 0.08);
+            box-shadow: 0 0 18px rgba(57, 255, 136, 0.18);
+        }
+
+        .dropzone-icon { font-size: 28px; margin-bottom: 5px; }
+        .dropzone-title { font-size: 14px; font-weight: 800; color: var(--text-main); margin-bottom: 4px; }
+        .dropzone-sub { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+
+        .import-options-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+            font-size: 12px;
+        }
+
+        .radio-group { display: flex; gap: 10px; flex-wrap: wrap; }
+        .radio-label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; }
+        .template-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+        .mini-btn {
+            background: rgba(30, 41, 59, 0.9);
+            color: var(--primary);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .translate-btn {
+            background: linear-gradient(90deg, rgba(45, 212, 191, 0.2), rgba(56, 189, 248, 0.2));
+            color: #99f6e4;
+            border: 1px solid rgba(45, 212, 191, 0.65);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .translate-btn:disabled { opacity: 0.6; cursor: wait; }
+
+        .import-report {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(57, 255, 136, 0.4);
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 12px;
+            margin-bottom: 10px;
+            display: none;
+        }
+
+        .import-report.show { display: block; }
+        .import-report.error { border-color: rgba(244, 63, 94, 0.65); color: #fda4af; }
+        .import-report.success { border-color: rgba(57, 255, 136, 0.65); color: #86efac; }
+        .import-errors-list { margin-top: 6px; max-height: 70px; overflow-y: auto; color: #fde68a; font-size: 11px; padding-left: 16px; }
+
+        .pair-input-row {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr auto;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .vocab-review-box {
+            background: rgba(10, 17, 34, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            border-radius: 12px;
+            padding: 6px 8px;
+            max-height: 190px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            margin: 8px 0 12px;
+            text-align: left;
+        }
+
+        .vocab-review-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 8px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            font-size: 13px;
+            gap: 8px;
+        }
+
+        .vocab-review-item:last-child { border-bottom: none; }
+        .vocab-review-item .w-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .vocab-review-item .w { font-family: 'Consolas', monospace; font-weight: 800; color: var(--accent); word-break: break-word; }
+        .vocab-review-item .m { color: var(--teal-meaning); text-align: right; word-break: break-word; font-weight: 600; }
+        .vocab-review-item.missed .w { color: var(--danger); }
+
+        .review-speak-btn {
+            background: rgba(56, 189, 248, 0.15);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            color: var(--primary);
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-size: 12px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .draft-edit-row {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr auto;
+            gap: 6px;
+            align-items: center;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .draft-edit-row input {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 8px;
+            padding: 6px 8px;
+            color: var(--text-main);
+            width: 100%;
+            min-width: 0;
+            font-size: 16px;
+        }
+
+        .draft-edit-row input.edit-word { color: var(--accent); font-family: 'Consolas', monospace; font-weight: 700; }
+
+        .remove-word-btn {
+            background: rgba(244, 63, 94, 0.2);
+            color: #fda4af;
+            border: 1px solid rgba(244, 63, 94, 0.4);
+            border-radius: 8px;
+            min-width: 34px;
+            height: 34px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin: 10px 0;
+        }
+
+        .result-card {
+            background: rgba(30, 41, 59, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 10px;
+            padding: 8px 6px;
+            text-align: center;
+        }
+
+        .result-card .label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
+        .result-card .val { font-size: 17px; font-weight: 800; color: var(--accent); margin-top: 2px; }
+
+        .toast {
+            position: fixed;
+            bottom: calc(16px + var(--safe-bottom));
+            left: 50%;
+            transform: translateX(-50%) translateY(90px);
+            background: rgba(12, 19, 38, 0.98);
+            border: 1.5px solid var(--primary);
+            color: var(--text-main);
+            padding: 10px 18px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+            z-index: 120;
+            opacity: 0;
+            transition: all 0.22s ease;
+            max-width: 92vw;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+        .toast.error { border-color: var(--danger); color: #fda4af; }
+        .toast.success { border-color: var(--neon-green); color: #86efac; }
+
+        /* =========================================================
+           7. RESPONSIVE CHO ĐIỆN THOẠI (< 640px)
+           ========================================================= */
+        @media (max-width: 640px) {
+            body { padding: var(--safe-top) 0 var(--safe-bottom) 0; }
+            .game-wrapper { border-radius: 0; border-left: none; border-right: none; max-height: none; }
+            .hud-bar { padding: 4px 6px; gap: 4px; flex-wrap: wrap; }
+            .hud-group { gap: 4px; }
+            .stat-pill { min-width: 42px; padding: 2px 5px; border-radius: 8px; }
+            .stat-label { font-size: 8px; }
+            .stat-value { font-size: 11px; }
+            .speed-control-desktop { display: none; }
+            .speed-toggle-mobile { display: inline-flex; }
+            .hud-btn { min-height: 36px; padding: 0 7px; font-size: 11px; }
+            .hud-btn .btn-label { display: none; }
+
+            .overlay { align-items: flex-end; padding: 0; }
+            .modal-card {
+                border-radius: 20px 20px 0 0;
+                border-bottom: none;
+                border-left: none;
+                border-right: none;
+                max-height: 92%;
+                padding: 16px 14px calc(18px + var(--safe-bottom));
+            }
+            .game-title { font-size: 19px; }
+            .form-grid-2 { grid-template-columns: 1fr; gap: 0; }
+            .pair-input-row { grid-template-columns: 1fr; }
+            .draft-edit-row { grid-template-columns: 1fr 1fr auto; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .typing-bar { padding: 5px 6px; }
+            .action-pill-btn { padding: 0 10px; font-size: 11px; }
+            .meaning-banner { padding: 5px 10px; }
+            .meaning-word { font-size: 12px; }
+            .meaning-text { font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-wrapper" id="gameWrapper">
+    <!-- THANH HUD PHÍA TRÊN -->
+    <header class="hud-bar no-select">
+        <div class="hud-group">
+            <div class="stat-pill">
+                <span class="stat-label">Điểm</span>
+                <span class="stat-value score-val" id="hudScore">0</span>
+            </div>
+            <div class="stat-pill">
+                <span class="stat-label">Màn</span>
+                <span class="stat-value wave-val" id="hudWave">1</span>
+            </div>
+            <div class="stat-pill">
+                <span class="stat-label">Mạng</span>
+                <span class="stat-value lives-val" id="hudLives">♥♥♥♥♥</span>
+            </div>
+        </div>
+
+        <div class="hud-group">
+            <div class="speed-control-desktop" title="Điều chỉnh tốc độ rơi của gà">
+                <label for="hudSpeedSlider">Tốc độ:</label>
+                <input type="range" id="hudSpeedSlider" min="0.5" max="3.0" step="0.1" value="1.0" style="width: 82px;">
+                <span class="speed-badge" id="hudSpeedVal">1.0x</span>
+            </div>
+
+            <button class="speed-toggle-mobile" id="btnMobileSpeed" title="Chỉnh tốc độ rơi">⚡ 1.0x</button>
+            <button class="hud-btn" id="btnAutoSpeak" title="Tự động đọc phát âm tiếng Anh khi hạ gà">🗣<span class="btn-label"> Đọc</span></button>
+            <button class="hud-btn" id="btnSound" title="Bật/Tắt âm thanh game">🔊<span class="btn-label"> Âm</span></button>
+            <button class="hud-btn" id="btnPause" title="Tạm dừng">⏸<span class="btn-label"> Dừng</span></button>
+            <button class="hud-btn" id="btnMenu" title="Kho bộ đề">🏠<span class="btn-label"> Bộ đề</span></button>
+        </div>
+
+        <!-- Popover chỉnh tốc độ rơi trên Mobile -->
+        <div class="speed-popover" id="speedPopover">
+            <div class="setting-row">
+                <span>⚡ Tốc độ rơi của gà</span>
+                <span class="speed-badge" id="popoverSpeedVal">1.0x</span>
+            </div>
+            <input type="range" id="popoverSpeedSlider" min="0.5" max="3.0" step="0.1" value="1.0" style="width: 100%;">
+            <div class="preset-btns">
+                <button class="preset-btn" data-speed="0.7">Dễ</button>
+                <button class="preset-btn active" data-speed="1.0">Vừa</button>
+                <button class="preset-btn" data-speed="1.6">Khó</button>
+                <button class="preset-btn" data-speed="2.4">Siêu tốc</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- VÙNG HIỂN THỊ GAME CANVAS -->
+    <main class="canvas-container no-select" id="canvasContainer">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- KHU VỰC DỊCH NGHĨA TIẾNG VIỆT (BANNER + DẢI 3 TỪ VỪA HẠ) -->
+        <div class="translation-area">
+            <div class="meaning-banner" id="meaningBanner">
+                <span class="meaning-word" id="meaningBannerWord">GALAXY</span>
+                <span class="meaning-arrow">➔</span>
+                <span class="meaning-text" id="meaningBannerText">Thiên hà</span>
+                <button type="button" class="banner-speak-btn" id="btnBannerSpeak" title="Nghe phát âm tiếng Anh">🔊</button>
+            </div>
+            <div class="recent-chips" id="recentChips"></div>
+        </div>
+
+        <!-- Nhắc nhẹ tắt Unikey/Telex khi phát hiện gõ có dấu -->
+        <div class="ime-tip" id="imeTip">💡 Mẹo: Tắt Unikey/Telex để gõ tiếng Anh nhạy nhất!</div>
+
+        <!-- MÀN HÌNH CHÍNH: KHO BỘ ĐỀ & CÀI ĐẶT -->
+        <div class="overlay" id="startOverlay">
+            <div class="modal-card">
+                <div class="game-title">🐔 CHICKEN TYPING INVADERS</div>
+                <p class="game-subtitle">Gõ <b>từng ký tự bắn laser tức thì</b> — Hạ gà tiếng Anh hiện <b>nghĩa tiếng Việt</b> rõ ràng!</p>
+
+                <div class="section-header">
+                    <span class="section-title">📚 Bộ đề mặc định Anh–Việt (4 bộ)</span>
+                    <span id="bestScoreBadge" style="font-size: 11px; color: var(--accent); font-weight: 800;">🏆 Kỷ lục: 0</span>
+                </div>
+                <div class="deck-grid" id="defaultDeckGrid"></div>
+
+                <div class="section-header">
+                    <span class="section-title community">🎁 Kho bộ đề cộng đồng / Được tặng</span>
+                    <span id="cloudStatusBadge" style="font-size: 11px; color: var(--text-muted);">Đang kết nối...</span>
+                </div>
+                <div class="deck-grid" id="communityDeckGrid"></div>
+
+                <div class="deck-actions-row">
+                    <button class="secondary-btn" id="btnPreviewDeck">👁 Xem trước từ</button>
+                    <button class="secondary-btn gift-btn" id="btnOpenCreateDeck">🎁 Tặng / Thêm Bộ Đề Mới</button>
+                </div>
+
+                <div class="setting-box">
+                    <div class="setting-row">
+                        <span>🚀 Tốc độ rơi của gà:</span>
+                        <span class="speed-badge" id="startSpeedVal">1.0x</span>
+                    </div>
+                    <input type="range" id="startSpeedSlider" min="0.5" max="3.0" step="0.1" value="1.0" style="width: 100%;">
+                    <div class="preset-btns">
+                        <button class="preset-btn" data-speed="0.7">Dễ (0.7x)</button>
+                        <button class="preset-btn active" data-speed="1.0">Vừa (1.0x)</button>
+                        <button class="preset-btn" data-speed="1.6">Khó (1.6x)</button>
+                        <button class="preset-btn" data-speed="2.4">Siêu tốc (2.4x)</button>
+                    </div>
+                </div>
+
+                <button class="primary-btn" id="btnStartGame">Bắt đầu chiến đấu</button>
+            </div>
+        </div>
+
+        <!-- MÀN HÌNH TẠM DỪNG -->
+        <div class="overlay hidden" id="pauseOverlay">
+            <div class="modal-card compact">
+                <div class="game-title">⏸ TẠM DỪNG</div>
+                <p class="game-subtitle">Ôn lại các từ Anh–Việt bạn đã bắn hạ và bị lọt qua trong ván này:</p>
+                <div class="vocab-review-box" id="pauseVocabList"></div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="secondary-btn" id="btnPauseToMenu" style="flex: 1;">🏠 Đổi bộ đề</button>
+                    <button class="primary-btn" id="btnResumeGame" style="flex: 2;">Tiếp tục chơi</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MÀN HÌNH GAME OVER -->
+        <div class="overlay hidden" id="gameOverOverlay">
+            <div class="modal-card compact">
+                <div class="game-title">💥 NHIỆM VỤ KẾT THÚC</div>
+                <p class="game-subtitle" id="gameOverDeckInfo">Bộ đề: Vũ Trụ & Thiên Nhiên</p>
+
+                <div class="stats-grid">
+                    <div class="result-card"><div class="label">Tổng Điểm</div><div class="val" id="resScore">0</div></div>
+                    <div class="result-card"><div class="label">Kỷ lục</div><div class="val" id="resBest" style="color: var(--neon-green);">0</div></div>
+                    <div class="result-card"><div class="label">Màn (Wave)</div><div class="val" id="resWave">1</div></div>
+                    <div class="result-card"><div class="label">WPM</div><div class="val" id="resWpm">0</div></div>
+                    <div class="result-card"><div class="label">Độ chính xác</div><div class="val" id="resAccuracy">100%</div></div>
+                    <div class="result-card"><div class="label">Combo max</div><div class="val" id="resMaxCombo">x0</div></div>
+                </div>
+
+                <div style="font-size: 12px; font-weight: 700; color: var(--primary); text-align: left;">
+                    📖 Bảng ôn tập Anh–Việt (bấm 🔊 để nghe phát âm):
+                </div>
+                <div class="vocab-review-box" id="gameOverVocabList"></div>
+
+                <div style="display: flex; gap: 10px;">
+                    <button class="secondary-btn" id="btnOverToMenu" style="flex: 1;">🏠 Kho bộ đề</button>
+                    <button class="primary-btn" id="btnPlayAgain" style="flex: 2;">Chơi lại ngay</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL XEM TRƯỚC BỘ ĐỀ -->
+        <div class="overlay hidden" id="previewModal">
+            <div class="modal-card compact">
+                <div class="modal-header-row">
+                    <div class="game-title" id="previewDeckTitle" style="text-align: left; font-size: 18px;">Xem trước bộ đề</div>
+                    <button class="modal-close-btn" id="btnClosePreview" aria-label="Đóng">✕</button>
+                </div>
+                <p class="game-subtitle" id="previewDeckMeta" style="text-align: left; margin-bottom: 10px;"></p>
+                <div class="vocab-review-box" id="previewWordList" style="max-height: 320px;"></div>
+                <button class="primary-btn" id="btnPlayFromPreview">Chọn & Chơi bộ đề này</button>
+            </div>
+        </div>
+
+        <!-- MODAL TẶNG / THÊM BỘ ĐỀ MỚI -->
+        <div class="overlay hidden" id="createDeckModal">
+            <div class="modal-card">
+                <div class="modal-header-row">
+                    <div class="game-title" style="text-align: left; font-size: 19px;">🎁 Tặng / Thêm Bộ Đề Mới</div>
+                    <button class="modal-close-btn" id="btnCancelCreateDeck" aria-label="Đóng">✕</button>
+                </div>
+                <p class="game-subtitle" style="text-align: left; margin-bottom: 12px;">
+                    Nhập file, dán danh sách hoặc nhập từng từ. Thiếu nghĩa tiếng Việt? Bấm nút tự dịch Anh → Việt!
+                </p>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="inputDeckName">Tên bộ đề *</label>
+                        <input type="text" id="inputDeckName" class="form-input" placeholder="VD: 50 từ TOEIC văn phòng">
+                    </div>
+                    <div class="form-group">
+                        <label for="inputDeckAuthor">Tên người tặng (Tác giả) *</label>
+                        <input type="text" id="inputDeckAuthor" class="form-input" placeholder="VD: Minh Anh">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="inputDeckDesc">Mô tả ngắn (tùy chọn)</label>
+                    <input type="text" id="inputDeckDesc" class="form-input" placeholder="VD: Bộ từ hay gặp trong bài thi đọc">
+                </div>
+
+                <div class="tabs-row">
+                    <button class="tab-btn active" id="tabFileMode">📂 Nhập từ file</button>
+                    <button class="tab-btn" id="tabBulkMode">📋 Dán danh sách</button>
+                    <button class="tab-btn" id="tabSingleMode">✍️ Nhập từng từ</button>
+                </div>
+
+                <!-- TAB 1: FILE -->
+                <div id="fileModePanel">
+                    <input type="file" id="vocabFileInput" hidden accept=".txt,.csv,.tsv,.json,.xlsx,.xls,text/plain,text/csv,application/json">
+                    <div class="dropzone" id="fileDropzone" role="button" tabindex="0">
+                        <div class="dropzone-icon">📁</div>
+                        <div class="dropzone-title">Chạm để chọn file hoặc kéo thả vào đây</div>
+                        <div class="dropzone-sub">
+                            Hỗ trợ: <b>.txt, .csv, .tsv, .json, .xlsx, .xls</b> (tối đa 2MB, 300 từ)<br>
+                            Có thể chỉ nhập cột từ tiếng Anh rồi bấm <b>🌐 Tự dịch</b> bên dưới!
+                        </div>
+                    </div>
+
+                    <div class="import-options-row">
+                        <div class="radio-group">
+                            <label class="radio-label"><input type="radio" name="importMode" value="append" checked> Cộng thêm</label>
+                            <label class="radio-label"><input type="radio" name="importMode" value="replace"> Thay thế</label>
+                        </div>
+                        <div class="template-btns">
+                            <button type="button" class="mini-btn" id="btnDownloadCsvTpl">⬇ Mẫu .csv</button>
+                            <button type="button" class="mini-btn" id="btnDownloadTxtTpl">⬇ Mẫu .txt</button>
+                        </div>
+                    </div>
+
+                    <div class="import-report" id="importReport">
+                        <div id="importReportText"></div>
+                        <ul class="import-errors-list" id="importErrorsList"></ul>
+                    </div>
+                </div>
+
+                <!-- TAB 2: DÁN DANH SÁCH -->
+                <div id="bulkModePanel" style="display: none;">
+                    <div class="form-group">
+                        <label for="inputBulkText">Dán mỗi dòng 1 từ (<b>từ - nghĩa</b>, <b>từ, nghĩa</b>, hoặc chỉ ghi mỗi <b>từ tiếng Anh</b>)</label>
+                        <textarea id="inputBulkText" class="form-textarea" rows="4" placeholder="apple - Quả táo&#10;galaxy : Thiên hà&#10;horizon"></textarea>
+                    </div>
+                    <button type="button" class="secondary-btn" id="btnParseBulk" style="width: 100%; margin-bottom: 10px;">⚡ Phân tích &amp; thêm vào xem trước</button>
+                </div>
+
+                <!-- TAB 3: NHẬP TỪNG TỪ -->
+                <div id="singleModePanel" style="display: none;">
+                    <div class="pair-input-row">
+                        <input type="text" id="inputSingleWord" class="form-input" placeholder="Từ tiếng Anh (VD: rocket)">
+                        <input type="text" id="inputSingleMeaning" class="form-input" placeholder="Nghĩa tiếng Việt (có thể để trống)">
+                        <button type="button" class="secondary-btn" id="btnAddSinglePair" style="border-color: var(--neon-green); color: var(--neon-green);">+ Thêm</button>
+                    </div>
+                </div>
+
+                <!-- BẢN NHÁP + NÚT TỰ DỊCH ANH -> VIỆT -->
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+                    <span style="font-size: 12px; font-weight: 800; color: var(--primary);">
+                        Bản nháp (<span id="draftWordCount">0</span> / 300 từ):
+                    </span>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <button type="button" class="translate-btn" id="btnAutoTranslateMissing">🌐 Tự dịch từ thiếu nghĩa</button>
+                        <button type="button" class="remove-word-btn" id="btnClearDraftWords" style="padding: 0 10px;">Xóa hết</button>
+                    </div>
+                </div>
+                <div class="vocab-review-box" id="draftWordList" style="max-height: 165px;"></div>
+
+                <button type="button" class="primary-btn" id="btnSaveCommunityDeck">🚀 Lưu &amp; Gửi tặng bộ đề</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- THANH TRẠNG THÁI GÕ TRỰC TIẾP (LIVE TYPING STRIP) -->
+    <div class="live-typing-strip no-select">
+        <div class="live-word-box">
+            <span class="key-dot" id="keyDot"></span>
+            <div class="live-word-chars" id="liveWordChars">
+                <span class="ch-placeholder">Gõ 1 ký tự để khóa &amp; bắn gà ngay...</span>
+            </div>
+        </div>
+        <div class="live-metrics">
+            <span class="metric-tag combo" id="liveCombo">Combo x0</span>
+            <span class="metric-tag" id="liveSpeed">0 WPM / 0 CPM</span>
+        </div>
+    </div>
+
+    <!-- THANH NHẬP CHỮ TỐI ƯU CHO BÀN PHÍM ẢO MOBILE (DIFF THEO prevValue) -->
+    <footer class="typing-bar" id="typingBar">
+        <div class="typing-input-wrap">
+            <input
+                type="text"
+                id="typingInput"
+                class="typing-input"
+                inputmode="latin"
+                placeholder="Chạm để gõ từng chữ bắn gà liên tục..."
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="next"
+            >
+        </div>
+        <button type="button" class="action-pill-btn primary" id="btnOpenKeyboard" title="Mở bàn phím">⌨️</button>
+        <button type="button" class="action-pill-btn warn" id="btnCancelLock" title="Hủy khóa mục tiêu (Esc)">Esc</button>
+    </footer>
+</div>
+
+<div class="toast" id="toastBox"></div>
+
+<script type="module">
+/**
+ * ============================================================================
+ * CHICKEN TYPING INVADERS — BẮN GÀ GÕ CHỮ ANH-VIỆT (INSTANT KEY & TRANSLATION)
+ * ============================================================================
+ */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
+const MAX_WORDS_PER_DECK = 300;
+const LOCAL_DECKS_KEY = 'chicken_typing_custom_decks_v3';
+const BEST_SCORE_KEY = 'chicken_typing_best_score_v1';
+const TRANSLATE_CACHE_KEY = 'chicken_typing_translate_cache_v1';
+
+// ==========================================
+// 1. 4 BỘ ĐỀ MẶC ĐỊNH ANH-VIỆT
+// ==========================================
+const DEFAULT_DECKS = [
+    {
+        id: 'default_space',
+        name: 'Vũ Trụ & Thiên Nhiên',
+        author: 'Hệ thống',
+        description: 'Từ vựng chủ đề không gian, hành tinh và tự nhiên',
+        isDefault: true,
+        words: [
+            { word: 'galaxy', meaning: 'Thiên hà' },
+            { word: 'planet', meaning: 'Hành tinh' },
+            { word: 'rocket', meaning: 'Tên lửa' },
+            { word: 'orbit', meaning: 'Quỹ đạo' },
+            { word: 'comet', meaning: 'Sao chổi' },
+            { word: 'meteor', meaning: 'Thiên thạch' },
+            { word: 'nebula', meaning: 'Tinh vân' },
+            { word: 'solar', meaning: 'Thuộc mặt trời' },
+            { word: 'lunar', meaning: 'Thuộc mặt trăng' },
+            { word: 'gravity', meaning: 'Trọng lực' },
+            { word: 'cosmos', meaning: 'Vũ trụ' },
+            { word: 'eclipse', meaning: 'Nhật thực / Nguyệt thực' },
+            { word: 'ocean', meaning: 'Đại dương' },
+            { word: 'forest', meaning: 'Rừng rậm' },
+            { word: 'volcano', meaning: 'Núi lửa' },
+            { word: 'horizon', meaning: 'Đường chân trời' },
+            { word: 'thunder', meaning: 'Tiếng sấm' },
+            { word: 'aurora', meaning: 'Cực quang' }
+        ]
+    },
+    {
+        id: 'default_comm',
+        name: 'Tiếng Anh Giao Tiếp',
+        author: 'Hệ thống',
+        description: 'Từ vựng thông dụng trong đời sống hàng ngày',
+        isDefault: true,
+        words: [
+            { word: 'hello', meaning: 'Xin chào' },
+            { word: 'friend', meaning: 'Người bạn' },
+            { word: 'family', meaning: 'Gia đình' },
+            { word: 'coffee', meaning: 'Cà phê' },
+            { word: 'travel', meaning: 'Du lịch' },
+            { word: 'future', meaning: 'Tương lai' },
+            { word: 'memory', meaning: 'Kỷ niệm / Trí nhớ' },
+            { word: 'honest', meaning: 'Trung thực' },
+            { word: 'energy', meaning: 'Năng lượng' },
+            { word: 'moment', meaning: 'Khoảnh khắc' },
+            { word: 'dream', meaning: 'Ước mơ' },
+            { word: 'smile', meaning: 'Nụ cười' },
+            { word: 'advice', meaning: 'Lời khuyên' },
+            { word: 'choice', meaning: 'Sự lựa chọn' },
+            { word: 'take off', meaning: 'Cất cánh / Khởi sắc' },
+            { word: 'check-in', meaning: 'Làm thủ tục nhận chỗ' }
+        ]
+    },
+    {
+        id: 'default_coding',
+        name: 'Công Nghệ & Lập Trình',
+        author: 'Hệ thống',
+        description: 'Thuật ngữ quen thuộc cho lập trình viên',
+        isDefault: true,
+        words: [
+            { word: 'script', meaning: 'Mã kịch bản' },
+            { word: 'canvas', meaning: 'Khung vẽ đồ họa' },
+            { word: 'array', meaning: 'Mảng dữ liệu' },
+            { word: 'object', meaning: 'Đối tượng' },
+            { word: 'string', meaning: 'Chuỗi ký tự' },
+            { word: 'boolean', meaning: 'Kiểu đúng / sai' },
+            { word: 'function', meaning: 'Hàm xử lý' },
+            { word: 'server', meaning: 'Máy chủ' },
+            { word: 'client', meaning: 'Máy khách' },
+            { word: 'deploy', meaning: 'Triển khai ứng dụng' },
+            { word: 'debug', meaning: 'Gỡ lỗi chương trình' },
+            { word: 'branch', meaning: 'Nhánh mã nguồn' },
+            { word: 'commit', meaning: 'Lưu thay đổi Git' },
+            { word: 'render', meaning: 'Kết xuất giao diện' },
+            { word: 'module', meaning: 'Mô-đun / Thành phần' },
+            { word: 'syntax', meaning: 'Cú pháp lập trình' }
+        ]
+    },
+    {
+        id: 'default_ielts',
+        name: 'Từ Vựng IELTS Cơ Bản',
+        author: 'Hệ thống',
+        description: 'Từ vựng học thuật thiết yếu cho kỳ thi IELTS',
+        isDefault: true,
+        words: [
+            { word: 'impact', meaning: 'Tác động / Ảnh hưởng' },
+            { word: 'method', meaning: 'Phương pháp' },
+            { word: 'global', meaning: 'Toàn cầu' },
+            { word: 'factor', meaning: 'Yếu tố / Nhân tố' },
+            { word: 'create', meaning: 'Tạo ra / Sáng tạo' },
+            { word: 'result', meaning: 'Kết quả' },
+            { word: 'theory', meaning: 'Lý thuyết' },
+            { word: 'policy', meaning: 'Chính sách' },
+            { word: 'growth', meaning: 'Sự tăng trưởng' },
+            { word: 'survey', meaning: 'Cuộc khảo sát' },
+            { word: 'benefit', meaning: 'Lợi ích' },
+            { word: 'consume', meaning: 'Tiêu thụ' },
+            { word: 'decline', meaning: 'Suy giảm' },
+            { word: 'promote', meaning: 'Thúc đẩy / Quảng bá' },
+            { word: 'sustain', meaning: 'Duy trì bền vững' },
+            { word: 'diverse', meaning: 'Đa dạng' }
+        ]
+    }
+];
+
+// Từ điển mini Anh-Việt tích hợp sẵn để tra nhanh/fallback khi offline
+const MINI_EN_VI_DICT = {
+    apple: 'Quả táo', book: 'Quyển sách', water: 'Nước', fire: 'Lửa', earth: 'Trái đất',
+    wind: 'Gió', sky: 'Bầu trời', star: 'Ngôi sao', moon: 'Mặt trăng', sun: 'Mặt trời',
+    cloud: 'Đám mây', rain: 'Cơn mưa', snow: 'Tuyết', music: 'Âm nhạc', happy: 'Hạnh phúc',
+    focus: 'Tập trung', power: 'Sức mạnh', light: 'Ánh sáng', dark: 'Bóng tối', speed: 'Tốc độ',
+    learn: 'Học tập', study: 'Nghiên cứu / Học', write: 'Viết', read: 'Đọc', speak: 'Nói',
+    listen: 'Lắng nghe', house: 'Ngôi nhà', school: 'Trường học', teacher: 'Giáo viên',
+    student: 'Học sinh / Sinh viên', computer: 'Máy tính', phone: 'Điện thoại', game: 'Trò chơi',
+    chicken: 'Con gà', space: 'Không gian', victory: 'Chiến thắng', brave: 'Dũng cảm',
+    smart: 'Thông minh', peace: 'Hòa bình', love: 'Tình yêu', hope: 'Hy vọng', time: 'Thời gian',
+    work: 'Công việc', money: 'Tiền bạc', health: 'Sức khỏe', nature: 'Thiên nhiên', river: 'Dòng sông'
+};
+
+// Tự động nạp thêm từ điển mini từ 4 bộ đề mặc định
+DEFAULT_DECKS.forEach(d => d.words.forEach(w => {
+    MINI_EN_VI_DICT[w.word.toLowerCase()] = w.meaning;
+}));
+
+// ==========================================
+// 2. KẾT NỐI FIREBASE + FALLBACK LOCALSTORAGE
+// ==========================================
+let db = null;
+let auth = null;
+let currentUser = null;
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'chicken-typing-invaders';
+const cloudStatusBadge = document.getElementById('cloudStatusBadge');
+
+function loadLocalDecks() {
+    try {
+        const raw = localStorage.getItem(LOCAL_DECKS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveLocalDeck(deck) {
+    try {
+        const list = loadLocalDecks();
+        list.unshift(deck);
+        localStorage.setItem(LOCAL_DECKS_KEY, JSON.stringify(list.slice(0, 40)));
+    } catch { /* bỏ qua */ }
+}
+
+function loadBestScore() {
+    try { return parseInt(localStorage.getItem(BEST_SCORE_KEY) || '0', 10) || 0; }
+    catch { return 0; }
+}
+
+function saveBestScore(val) {
+    try { localStorage.setItem(BEST_SCORE_KEY, String(val)); } catch { /* bỏ qua */ }
+}
+
+function loadTranslateCache() {
+    try { return JSON.parse(localStorage.getItem(TRANSLATE_CACHE_KEY) || '{}') || {}; }
+    catch { return {}; }
+}
+
+function saveTranslateCache(cache) {
+    try { localStorage.setItem(TRANSLATE_CACHE_KEY, JSON.stringify(cache)); } catch { /* bỏ qua */ }
+}
+
+async function initFirebaseCommunity() {
+    state.localDecks = loadLocalDecks();
+    state.bestScore = loadBestScore();
+    document.getElementById('bestScoreBadge').textContent = `🏆 Kỷ lục: ${state.bestScore}`;
+    renderDeckLists();
+
+    try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+            cloudStatusBadge.textContent = '🟡 Lưu trên máy (Netlify/Local)';
+            return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            currentUser = cred.user;
+        } else {
+            const cred = await signInAnonymously(auth);
+            currentUser = cred.user;
+        }
+
+        cloudStatusBadge.textContent = '🟢 Đã đồng bộ trực tuyến';
+        subscribeCommunityDecks();
+    } catch (err) {
+        console.warn('Chuyển sang chế độ lưu cục bộ:', err);
+        cloudStatusBadge.textContent = '🟡 Lưu trên máy (Offline)';
+    }
+}
+
+function subscribeCommunityDecks() {
+    if (!db || !currentUser) return;
+    const decksRef = collection(db, 'artifacts', appId, 'public', 'data', 'vocab_decks');
+    onSnapshot(
+        decksRef,
+        (snapshot) => {
+            const loaded = [];
+            snapshot.forEach((docSnap) => {
+                const data = docSnap.data();
+                if (data && data.name && Array.isArray(data.words) && data.words.length > 0) {
+                    loaded.push({
+                        id: docSnap.id,
+                        name: String(data.name),
+                        author: String(data.author || 'Ẩn danh'),
+                        description: String(data.description || ''),
+                        createdAt: data.createdAt || 0,
+                        isDefault: false,
+                        words: data.words
+                            .filter(w => w && w.word && w.meaning)
+                            .map(w => ({ word: String(w.word), meaning: String(w.meaning) }))
+                    });
+                }
+            });
+            loaded.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            state.communityDecks = loaded;
+            renderDeckLists();
+        },
+        () => { cloudStatusBadge.textContent = '🟡 Lưu trên máy (Offline)'; }
+    );
+}
+
+// ==========================================
+// 3. ÂM THANH TỔNG HỢP WEB AUDIO API & PHÁT ÂM
+// ==========================================
+class SoundEngine {
+    constructor() {
+        this.enabled = true;
+        this.ctx = null;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+        }
+    }
+
+    // Tăng nhẹ cao độ (pitch) theo chuỗi combo để gõ liên tục cực phấn khích
+    playLaser(combo = 0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const pitchBoost = Math.min(480, combo * 22);
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(760 + pitchBoost, now);
+        osc.frequency.exponentialRampToValueAtTime(210 + pitchBoost * 0.3, now + 0.075);
+        gain.gain.setValueAtTime(0.13, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.075);
+    }
+
+    playExplosion() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.17);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1000, now);
+        filter.frequency.exponentialRampToValueAtTime(90, now + 0.17);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+    }
+
+    playError() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.linearRampToValueAtTime(115, now + 0.08);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+    }
+
+    playDamage() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.28);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+    }
+
+    playWaveUp() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.065;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.12, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.16);
+        });
+    }
+}
+
+const sound = new SoundEngine();
+
+// Hàm đọc phát âm tiếng Anh bằng SpeechSynthesis
+function speakEnglish(word) {
+    if (!('speechSynthesis' in window) || !word) return;
+    try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(word);
+        utter.lang = 'en-US';
+        utter.rate = 0.95;
+        window.speechSynthesis.speak(utter);
+    } catch { /* bỏ qua nếu trình duyệt chặn */ }
+}
+
+// ==========================================
+// 4. THAM CHIẾU DOM & TRẠNG THÁI GAME
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const canvasContainer = document.getElementById('canvasContainer');
+const typingInput = document.getElementById('typingInput');
+
+const hudScore = document.getElementById('hudScore');
+const hudWave = document.getElementById('hudWave');
+const hudLives = document.getElementById('hudLives');
+const hudSpeedSlider = document.getElementById('hudSpeedSlider');
+const hudSpeedVal = document.getElementById('hudSpeedVal');
+const btnMobileSpeed = document.getElementById('btnMobileSpeed');
+const speedPopover = document.getElementById('speedPopover');
+const popoverSpeedSlider = document.getElementById('popoverSpeedSlider');
+const popoverSpeedVal = document.getElementById('popoverSpeedVal');
+
+const meaningBanner = document.getElementById('meaningBanner');
+const meaningBannerWord = document.getElementById('meaningBannerWord');
+const meaningBannerText = document.getElementById('meaningBannerText');
+const btnBannerSpeak = document.getElementById('btnBannerSpeak');
+const recentChips = document.getElementById('recentChips');
+const imeTip = document.getElementById('imeTip');
+
+const keyDot = document.getElementById('keyDot');
+const liveWordChars = document.getElementById('liveWordChars');
+const liveCombo = document.getElementById('liveCombo');
+const liveSpeed = document.getElementById('liveSpeed');
+
+const startOverlay = document.getElementById('startOverlay');
+const pauseOverlay = document.getElementById('pauseOverlay');
+const gameOverOverlay = document.getElementById('gameOverOverlay');
+const previewModal = document.getElementById('previewModal');
+const createDeckModal = document.getElementById('createDeckModal');
+const startSpeedSlider = document.getElementById('startSpeedSlider');
+const startSpeedVal = document.getElementById('startSpeedVal');
+const presetBtns = document.querySelectorAll('.preset-btn');
+const toastBox = document.getElementById('toastBox');
+
+const state = {
+    status: 'start',
+    width: 800,
+    height: 600,
+    dpr: 1,
+    speedMultiplier: 1.0,
+    autoSpeak: false,
+    bestScore: 0,
+
+    selectedDeckId: DEFAULT_DECKS[0].id,
+    communityDecks: [],
+    localDecks: [],
+    reviewWords: [],   // { word, meaning, missed, count }
+    recentMeanings: [], // Tối đa 3 từ vừa hạ gần nhất
+
+    score: 0,
+    wave: 1,
+    lives: 5,
+    maxLives: 5,
+    combo: 0,
+    maxCombo: 0,
+    kills: 0,
+    correctChars: 0,
+    totalKeystrokes: 0,
+    elapsedPlayTime: 0,
+
+    stars: [],
+    chickens: [],
+    lasers: [],
+    particles: [],
+    meaningPopups: [], // Popup Anh-Việt nổi tại vị trí gà nổ (~2.2s)
+    floatingTexts: [],
+    lockedChicken: null,
+
+    ship: { x: 400, y: 540, angle: -Math.PI / 2, targetAngle: -Math.PI / 2, recoil: 0 },
+
+    spawnTimer: 0,
+    shakeTime: 0,
+    redFlash: 0,
+    mistypeFlash: 0,
+    lastBannerWord: '',
+    bannerTimeout: null,
+    imeTipTimeout: null,
+    keyDotTimeout: null
+};
+
+let toastTimer = null;
+function showToast(msg, type = 'info') {
+    toastBox.textContent = msg;
+    toastBox.className = `toast show ${type}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastBox.classList.remove('show'), 3000);
+}
+
+function showImeTip() {
+    imeTip.classList.add('show');
+    clearTimeout(state.imeTipTimeout);
+    state.imeTipTimeout = setTimeout(() => imeTip.classList.remove('show'), 3200);
+}
+
+function getAllDecks() {
+    const mergedCommunity = [...state.communityDecks];
+    for (const local of state.localDecks) {
+        if (!mergedCommunity.some(c => c.id === local.id)) mergedCommunity.push(local);
+    }
+    return { defaults: DEFAULT_DECKS, community: mergedCommunity };
+}
+
+function getActiveDeck() {
+    const { defaults, community } = getAllDecks();
+    return [...defaults, ...community].find(d => d.id === state.selectedDeckId) || DEFAULT_DECKS[0];
+}
+
+function cleanSpaces(str) { return String(str || '').replace(/\s+/g, ' ').trim(); }
+
+// ==========================================
+// 5. HIỂN THỊ KHO BỘ ĐỀ & BẢNG ÔN TẬP
+// ==========================================
+function renderDeckLists() {
+    const defaultGrid = document.getElementById('defaultDeckGrid');
+    const communityGrid = document.getElementById('communityDeckGrid');
+    const { defaults, community } = getAllDecks();
+
+    defaultGrid.innerHTML = '';
+    defaults.forEach(deck => defaultGrid.appendChild(createDeckCard(deck)));
+
+    communityGrid.innerHTML = '';
+    if (community.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'grid-column: 1 / -1; font-size: 12px; color: var(--text-muted); padding: 10px; background: rgba(30,41,59,0.42); border-radius: 10px; text-align: center;';
+        empty.textContent = 'Chưa có bộ đề cộng đồng nào. Bấm "🎁 Tặng / Thêm Bộ Đề Mới" để chia sẻ ngay!';
+        communityGrid.appendChild(empty);
+    } else {
+        community.forEach(deck => communityGrid.appendChild(createDeckCard(deck)));
+    }
+}
+
+function createDeckCard(deck) {
+    const card = document.createElement('div');
+    card.className = 'deck-card' + (deck.id === state.selectedDeckId ? ' selected' : '');
+    const titleEl = document.createElement('div');
+    titleEl.className = 'deck-name';
+    titleEl.textContent = deck.name;
+    const metaEl = document.createElement('div');
+    metaEl.className = 'deck-meta';
+    const authorEl = document.createElement('span');
+    authorEl.textContent = `👤 ${deck.author}`;
+    const countEl = document.createElement('span');
+    countEl.className = 'deck-count';
+    countEl.textContent = `${deck.words.length} từ`;
+    metaEl.appendChild(authorEl);
+    metaEl.appendChild(countEl);
+    card.appendChild(titleEl);
+    card.appendChild(metaEl);
+    card.addEventListener('click', () => { state.selectedDeckId = deck.id; renderDeckLists(); });
+    return card;
+}
+
+function renderVocabReview(containerEl, list, emptyMsg) {
+    containerEl.innerHTML = '';
+    if (!list || list.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'text-align:center; color: var(--text-muted); font-size: 12px; padding: 14px;';
+        empty.textContent = emptyMsg;
+        containerEl.appendChild(empty);
+        return;
+    }
+    list.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'vocab-review-item' + (item.missed ? ' missed' : '');
+
+        const wWrap = document.createElement('div');
+        wWrap.className = 'w-wrap';
+
+        const spBtn = document.createElement('button');
+        spBtn.type = 'button';
+        spBtn.className = 'review-speak-btn';
+        spBtn.textContent = '🔊';
+        spBtn.title = 'Nghe phát âm';
+        spBtn.addEventListener('click', () => speakEnglish(item.word));
+
+        const w = document.createElement('span');
+        w.className = 'w';
+        const countBadge = item.count > 1 ? ` (x${item.count})` : '';
+        w.textContent = (item.missed ? '✗ ' : '✓ ') + item.word + countBadge;
+
+        wWrap.appendChild(spBtn);
+        wWrap.appendChild(w);
+
+        const m = document.createElement('span');
+        m.className = 'm';
+        m.textContent = item.meaning;
+
+        row.appendChild(wWrap);
+        row.appendChild(m);
+        containerEl.appendChild(row);
+    });
+}
+
+document.getElementById('btnPreviewDeck').addEventListener('click', () => {
+    const deck = getActiveDeck();
+    document.getElementById('previewDeckTitle').textContent = `📖 ${deck.name}`;
+    document.getElementById('previewDeckMeta').textContent = `Tác giả: ${deck.author} • ${deck.words.length} từ${deck.description ? ' • ' + deck.description : ''}`;
+    renderVocabReview(document.getElementById('previewWordList'), deck.words.map(w => ({ ...w, missed: false })), 'Bộ đề chưa có từ nào.');
+    previewModal.classList.remove('hidden');
+});
+document.getElementById('btnClosePreview').addEventListener('click', () => previewModal.classList.add('hidden'));
+document.getElementById('btnPlayFromPreview').addEventListener('click', () => { previewModal.classList.add('hidden'); startGame(); });
+
+// ==========================================
+// 6. NHẬP FILE & TỰ ĐỘNG DỊCH ANH → VIỆT
+// ==========================================
+let draftWords = [];
+const HEADER_WORDS = new Set(['word', 'tu', 'từ', 'english', 'term', 'vocab', 'vocabulary', 'từ vựng', 'tu vung', 'key']);
+const HEADER_MEANINGS = new Set(['meaning', 'nghia', 'nghĩa', 'vietnamese', 'definition', 'tiếng việt', 'tieng viet', 'value']);
+
+function isHeaderRow(w, m) {
+    return HEADER_WORDS.has(cleanSpaces(w).toLowerCase()) && HEADER_MEANINGS.has(cleanSpaces(m).toLowerCase());
+}
+
+function sanitizeWordEntry(rawWord, rawMeaning, allowEmptyMeaning = false) {
+    const word = cleanSpaces(rawWord).toLowerCase();
+    const meaning = cleanSpaces(rawMeaning);
+    if (!word || word.length < 1 || word.length > 40) return null;
+    if (!allowEmptyMeaning && !meaning) return null;
+    if (meaning.length > 160) return null;
+    return { word, meaning };
+}
+
+function parseDelimitedLine(line, delimiter) {
+    const cells = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+            else inQuotes = !inQuotes;
+        } else if (ch === delimiter && !inQuotes) {
+            cells.push(current); current = '';
+        } else { current += ch; }
+    }
+    cells.push(current);
+    return cells.map(c => cleanSpaces(c));
+}
+
+function splitTextLineAuto(line) {
+    if (line.includes('\t')) {
+        const cols = parseDelimitedLine(line, '\t');
+        if (cols.length >= 2) return [cols[0], cols.slice(1).join(' ')];
+    }
+    if (line.includes('"') && (line.includes(',') || line.includes(';'))) {
+        const delim = line.includes(';') && !line.includes(',') ? ';' : ',';
+        const cols = parseDelimitedLine(line, delim);
+        if (cols.length >= 2) return [cols[0], cols.slice(1).join(', ')];
+    }
+    const regexList = [
+        /^(.+?)\s+[–—-]\s+(.+)$/, /^(.+?)\s*\|\s*(.+)$/, /^(.+?)\s*:\s*(.+)$/,
+        /^(.+?)\s*;\s*(.+)$/, /^(.+?)\s*,\s*(.+)$/, /^(.+?)\s*-\s*(.+)$/
+    ];
+    for (const re of regexList) {
+        const m = line.match(re);
+        if (m) return [m[1], m[2]];
+    }
+    return null;
+}
+
+function parseTextContent(text) {
+    const cleanText = text.replace(/^\uFEFF/, '');
+    const lines = cleanText.split(/\r?\n/);
+    const valid = [];
+    const errors = [];
+    let skipped = 0;
+
+    lines.forEach((rawLine, index) => {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#')) return;
+        const pair = splitTextLineAuto(line);
+        if (pair) {
+            if (index === 0 && isHeaderRow(pair[0], pair[1])) { skipped++; return; }
+            const entry = sanitizeWordEntry(pair[0], pair[1], true);
+            if (entry) { valid.push(entry); return; }
+        } else {
+            // Cho phép dòng chỉ có từ tiếng Anh để người dùng bấm nút 🌐 Tự dịch
+            const onlyWord = sanitizeWordEntry(line, '', true);
+            if (onlyWord && /^[a-z0-9\s\-']+$/.test(onlyWord.word)) {
+                valid.push(onlyWord);
+                return;
+            }
+        }
+        skipped++;
+        errors.push(`Dòng ${index + 1}: "${line.slice(0, 40)}"`);
+    });
+    return { valid, skipped, errors, meta: null };
+}
+
+function parseJsonContent(text) {
+    const data = JSON.parse(text.replace(/^\uFEFF/, ''));
+    const valid = [];
+    const errors = [];
+    let skipped = 0;
+    let meta = null;
+    let items = [];
+
+    if (Array.isArray(data)) items = data;
+    else if (data && typeof data === 'object') {
+        if (Array.isArray(data.words)) {
+            items = data.words;
+            meta = { title: data.title || data.name || '', author: data.author || '', description: data.description || '' };
+        } else {
+            items = Object.entries(data).map(([word, meaning]) => ({ word, meaning }));
+        }
+    }
+
+    items.forEach((item, idx) => {
+        if (typeof item === 'string') {
+            const entry = sanitizeWordEntry(item, '', true);
+            if (entry) valid.push(entry); else { skipped++; errors.push(`Mục ${idx + 1}: sai định dạng`); }
+            return;
+        }
+        if (!item || typeof item !== 'object') { skipped++; errors.push(`Mục ${idx + 1}: sai cấu trúc`); return; }
+        const rawW = item.word ?? item.tu ?? item.term ?? item.english ?? '';
+        const rawM = item.meaning ?? item.nghia ?? item.definition ?? item.vietnamese ?? '';
+        const entry = sanitizeWordEntry(rawW, rawM, true);
+        if (!entry) { skipped++; errors.push(`Mục ${idx + 1}: thiếu từ`); return; }
+        valid.push(entry);
+    });
+    return { valid, skipped, errors, meta };
+}
+
+async function parseExcelFile(file) {
+    if (typeof window.XLSX === 'undefined') {
+        throw new Error('Không tải được thư viện đọc Excel (SheetJS). Bạn vui lòng dùng file .csv, .txt hoặc .json nhé!');
+    }
+    const workbook = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const firstSheetName = workbook.SheetNames[0];
+    if (!firstSheetName) throw new Error('File Excel không có sheet nào.');
+    const rows = window.XLSX.utils.sheet_to_json(workbook.Sheets[firstSheetName], { header: 1, defval: '' });
+    const valid = [];
+    const errors = [];
+    let skipped = 0;
+
+    rows.forEach((row, idx) => {
+        if (!Array.isArray(row) || row.every(c => !String(c).trim())) return;
+        const rawW = String(row[0] ?? '').trim();
+        const rawM = String(row[1] ?? '').trim();
+        if (idx === 0 && isHeaderRow(rawW, rawM)) { skipped++; return; }
+        const entry = sanitizeWordEntry(rawW, rawM, true);
+        if (!entry) { skipped++; errors.push(`Hàng ${idx + 1}: thiếu từ`); return; }
+        valid.push(entry);
+    });
+    return { valid, skipped, errors, meta: null };
+}
+
+function showImportReport(message, isError = false, errorsList = []) {
+    const reportEl = document.getElementById('importReport');
+    reportEl.className = `import-report show ${isError ? 'error' : 'success'}`;
+    document.getElementById('importReportText').textContent = message;
+    const listEl = document.getElementById('importErrorsList');
+    listEl.innerHTML = '';
+    errorsList.slice(0, 10).forEach(err => {
+        const li = document.createElement('li');
+        li.textContent = err;
+        listEl.appendChild(li);
+    });
+}
+
+function applyImportedWords(result) {
+    const mode = document.querySelector('input[name="importMode"]:checked')?.value || 'append';
+    if (result.meta) {
+        if (result.meta.title && !document.getElementById('inputDeckName').value.trim()) document.getElementById('inputDeckName').value = result.meta.title;
+        if (result.meta.author && !document.getElementById('inputDeckAuthor').value.trim()) document.getElementById('inputDeckAuthor').value = result.meta.author;
+        if (result.meta.description && !document.getElementById('inputDeckDesc').value.trim()) document.getElementById('inputDeckDesc').value = result.meta.description;
+    }
+    const nextList = mode === 'replace' ? [] : [...draftWords];
+    let added = 0;
+    for (const item of result.valid) {
+        if (nextList.length >= MAX_WORDS_PER_DECK) break;
+        nextList.push(item);
+        added++;
+    }
+    draftWords = nextList;
+    renderDraftWords();
+    const missingCount = draftWords.filter(w => !cleanSpaces(w.meaning)).length;
+    const tip = missingCount > 0 ? ` Có ${missingCount} từ chưa có nghĩa — bấm "🌐 Tự dịch" nhé!` : '';
+    showImportReport(`Đã đọc ${added} từ, bỏ qua ${result.skipped} dòng trống/lỗi.${tip}`, added === 0, result.errors);
+    if (added > 0) showToast(`📂 Đã nhập ${added} từ vào bản nháp!`, 'success');
+}
+
+async function handleVocabFile(file) {
+    if (!file) return;
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+        showImportReport('File quá lớn! Vui lòng chọn file nhỏ hơn 2MB.', true);
+        return;
+    }
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    try {
+        let result;
+        if (ext === 'xlsx' || ext === 'xls') result = await parseExcelFile(file);
+        else if (ext === 'json') result = parseJsonContent(await file.text());
+        else if (ext === 'txt' || ext === 'csv' || ext === 'tsv') result = parseTextContent(await file.text());
+        else { showImportReport(`Định dạng .${ext} chưa hỗ trợ. Hãy dùng .txt, .csv, .tsv, .json, .xlsx, .xls.`, true); return; }
+        applyImportedWords(result);
+    } catch (err) {
+        showImportReport(err.message || 'Không thể đọc file.', true);
+    }
+}
+
+// Dịch tự động Anh → Việt (Từ điển mini + Cache localStorage + MyMemory API miễn phí)
+async function translateEnToVi(word, cache) {
+    const key = cleanSpaces(word).toLowerCase();
+    if (!key) return '';
+    if (cache[key]) return cache[key];
+    if (MINI_EN_VI_DICT[key]) {
+        cache[key] = MINI_EN_VI_DICT[key];
+        return cache[key];
+    }
+    try {
+        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(key)}&langpair=en|vi`);
+        if (!res.ok) return '';
+        const data = await res.json();
+        const translated = cleanSpaces(data?.responseData?.translatedText || '');
+        if (translated && translated.toLowerCase() !== key) {
+            cache[key] = translated;
+            return translated;
+        }
+    } catch { /* offline hoặc bị chặn CORS */ }
+    return '';
+}
+
+document.getElementById('btnAutoTranslateMissing').addEventListener('click', async () => {
+    const missingItems = draftWords.filter(item => item.word && !cleanSpaces(item.meaning));
+    if (missingItems.length === 0) {
+        showToast('Tất cả các từ trong bản nháp đều đã có nghĩa!', 'info');
+        return;
+    }
+    const btn = document.getElementById('btnAutoTranslateMissing');
+    btn.disabled = true;
+    const cache = loadTranslateCache();
+    let translatedCount = 0;
+
+    for (let i = 0; i < missingItems.length; i++) {
+        btn.textContent = `Đang dịch ${i + 1}/${missingItems.length}...`;
+        const meaning = await translateEnToVi(missingItems[i].word, cache);
+        if (meaning) {
+            missingItems[i].meaning = meaning;
+            translatedCount++;
+        }
+        // Nghỉ nhẹ 120ms giữa các lượt gọi API
+        if (i < missingItems.length - 1) await new Promise(r => setTimeout(r, 120));
+    }
+
+    saveTranslateCache(cache);
+    renderDraftWords();
+    btn.disabled = false;
+    btn.textContent = '🌐 Tự dịch từ thiếu nghĩa';
+
+    if (translatedCount > 0) {
+        showToast(`🌐 Đã tự dịch xong ${translatedCount}/${missingItems.length} từ Anh → Việt!`, 'success');
+    } else {
+        showToast('Không thể dịch tự động (có thể do mất mạng hoặc bị chặn API). Bạn nhập nghĩa thủ công nhé!', 'error');
+    }
+});
+
+function downloadSampleFile(filename, content, mimeType) {
+    const blob = new Blob(['\uFEFF' + content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+}
+
+document.getElementById('btnDownloadCsvTpl').addEventListener('click', () => {
+    downloadSampleFile('mau_bo_de_anh_viet.csv', 'word,meaning\ngalaxy,Thiên hà\n"take off","cất cánh, khởi sắc"\nrocket,Tên lửa\nfocus,Tập trung\n', 'text/csv;charset=utf-8;');
+    showToast('Đã tải file mẫu .csv', 'success');
+});
+document.getElementById('btnDownloadTxtTpl').addEventListener('click', () => {
+    downloadSampleFile('mau_bo_de_anh_viet.txt', 'word - meaning\ngalaxy - Thiên hà\ncomet - Sao chổi\nrocket : Tên lửa\nhonest - Trung thực\n', 'text/plain;charset=utf-8;');
+    showToast('Đã tải file mẫu .txt', 'success');
+});
+
+const vocabFileInput = document.getElementById('vocabFileInput');
+const fileDropzone = document.getElementById('fileDropzone');
+fileDropzone.addEventListener('click', () => { vocabFileInput.value = ''; vocabFileInput.click(); });
+vocabFileInput.addEventListener('change', (e) => { if (e.target.files?.[0]) handleVocabFile(e.target.files[0]); });
+fileDropzone.addEventListener('dragover', (e) => { e.preventDefault(); fileDropzone.classList.add('dragover'); });
+fileDropzone.addEventListener('dragleave', () => fileDropzone.classList.remove('dragover'));
+fileDropzone.addEventListener('drop', (e) => {
+    e.preventDefault(); fileDropzone.classList.remove('dragover');
+    if (e.dataTransfer.files?.[0]) handleVocabFile(e.dataTransfer.files[0]);
+});
+
+function renderDraftWords() {
+    document.getElementById('draftWordCount').textContent = draftWords.length;
+    const container = document.getElementById('draftWordList');
+    container.innerHTML = '';
+    if (draftWords.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'text-align:center; color: var(--text-muted); font-size: 12px; padding: 12px;';
+        empty.textContent = 'Chưa có từ nào. Chọn file, dán danh sách hoặc nhập từng từ ở trên!';
+        container.appendChild(empty);
+        return;
+    }
+    draftWords.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'draft-edit-row';
+        const wordInput = document.createElement('input');
+        wordInput.type = 'text'; wordInput.className = 'edit-word'; wordInput.value = item.word; wordInput.placeholder = 'Từ tiếng Anh';
+        wordInput.addEventListener('input', () => { draftWords[idx].word = cleanSpaces(wordInput.value).toLowerCase(); });
+        const meaningInput = document.createElement('input');
+        meaningInput.type = 'text'; meaningInput.value = item.meaning; meaningInput.placeholder = 'Nghĩa tiếng Việt';
+        meaningInput.addEventListener('input', () => { draftWords[idx].meaning = cleanSpaces(meaningInput.value); });
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button'; delBtn.className = 'remove-word-btn'; delBtn.textContent = '✕';
+        delBtn.addEventListener('click', () => { draftWords.splice(idx, 1); renderDraftWords(); });
+        row.appendChild(wordInput); row.appendChild(meaningInput); row.appendChild(delBtn);
+        container.appendChild(row);
+    });
+}
+
+function switchCreateTab(tabName) {
+    document.getElementById('tabFileMode').classList.toggle('active', tabName === 'file');
+    document.getElementById('tabBulkMode').classList.toggle('active', tabName === 'bulk');
+    document.getElementById('tabSingleMode').classList.toggle('active', tabName === 'single');
+    document.getElementById('fileModePanel').style.display = tabName === 'file' ? 'block' : 'none';
+    document.getElementById('bulkModePanel').style.display = tabName === 'bulk' ? 'block' : 'none';
+    document.getElementById('singleModePanel').style.display = tabName === 'single' ? 'block' : 'none';
+}
+document.getElementById('tabFileMode').addEventListener('click', () => switchCreateTab('file'));
+document.getElementById('tabBulkMode').addEventListener('click', () => switchCreateTab('bulk'));
+document.getElementById('tabSingleMode').addEventListener('click', () => switchCreateTab('single'));
+
+document.getElementById('btnOpenCreateDeck').addEventListener('click', () => {
+    draftWords = [];
+    document.getElementById('inputDeckName').value = '';
+    document.getElementById('inputDeckAuthor').value = '';
+    document.getElementById('inputDeckDesc').value = '';
+    document.getElementById('inputSingleWord').value = '';
+    document.getElementById('inputSingleMeaning').value = '';
+    document.getElementById('inputBulkText').value = '';
+    document.getElementById('importReport').className = 'import-report';
+    switchCreateTab('file');
+    renderDraftWords();
+    createDeckModal.classList.remove('hidden');
+});
+document.getElementById('btnCancelCreateDeck').addEventListener('click', () => createDeckModal.classList.add('hidden'));
+
+document.getElementById('btnAddSinglePair').addEventListener('click', () => {
+    const wEl = document.getElementById('inputSingleWord');
+    const mEl = document.getElementById('inputSingleMeaning');
+    const entry = sanitizeWordEntry(wEl.value, mEl.value, true);
+    if (!entry) { showToast('Vui lòng nhập từ tiếng Anh hợp lệ!', 'error'); return; }
+    if (draftWords.length >= MAX_WORDS_PER_DECK) { showToast(`Tối đa ${MAX_WORDS_PER_DECK} từ/bộ đề!`, 'error'); return; }
+    draftWords.push(entry);
+    wEl.value = ''; mEl.value = ''; wEl.focus();
+    renderDraftWords();
+});
+
+document.getElementById('btnParseBulk').addEventListener('click', () => {
+    const bulkEl = document.getElementById('inputBulkText');
+    const result = parseTextContent(bulkEl.value);
+    if (result.valid.length === 0) { showToast('Không tìm thấy từ hợp lệ!', 'error'); return; }
+    let added = 0;
+    for (const item of result.valid) { if (draftWords.length >= MAX_WORDS_PER_DECK) break; draftWords.push(item); added++; }
+    bulkEl.value = '';
+    renderDraftWords();
+    showToast(`Đã thêm ${added} từ vào bản nháp!`, 'success');
+});
+
+document.getElementById('btnClearDraftWords').addEventListener('click', () => { draftWords = []; renderDraftWords(); });
+
+document.getElementById('btnSaveCommunityDeck').addEventListener('click', async () => {
+    const name = cleanSpaces(document.getElementById('inputDeckName').value);
+    const author = cleanSpaces(document.getElementById('inputDeckAuthor').value);
+    const description = cleanSpaces(document.getElementById('inputDeckDesc').value);
+    const cleanWords = draftWords.map(item => sanitizeWordEntry(item.word, item.meaning, false)).filter(Boolean).slice(0, MAX_WORDS_PER_DECK);
+
+    if (!name) { showToast('Vui lòng nhập tên bộ đề!', 'error'); return; }
+    if (!author) { showToast('Vui lòng nhập tên người tặng!', 'error'); return; }
+    if (cleanWords.length < 3) {
+        showToast('Cần ít nhất 3 từ đã có nghĩa tiếng Việt! (Hãy bấm "🌐 Tự dịch" nếu còn từ thiếu nghĩa)', 'error');
+        return;
+    }
+
+    const payload = { name, author, description, words: cleanWords, createdAt: Date.now() };
+    const btn = document.getElementById('btnSaveCommunityDeck');
+    btn.disabled = true; btn.textContent = 'Đang lưu...';
+
+    try {
+        if (db && currentUser) {
+            const docRef = await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'vocab_decks'), payload);
+            state.selectedDeckId = docRef.id;
+            showToast(`🎉 Đã gửi tặng "${name}" lên cộng đồng!`, 'success');
+        } else {
+            const localDeck = { id: 'local_' + Date.now(), isDefault: false, ...payload };
+            state.localDecks.unshift(localDeck);
+            saveLocalDeck(localDeck);
+            state.selectedDeckId = localDeck.id;
+            renderDeckLists();
+            showToast(`🎉 Đã lưu bộ đề "${name}" trên thiết bị của bạn!`, 'success');
+        }
+        createDeckModal.classList.add('hidden');
+    } catch {
+        const localDeck = { id: 'local_' + Date.now(), isDefault: false, ...payload };
+        state.localDecks.unshift(localDeck);
+        saveLocalDeck(localDeck);
+        state.selectedDeckId = localDeck.id;
+        renderDeckLists();
+        createDeckModal.classList.add('hidden');
+        showToast(`Đã lưu bộ đề "${name}" trên máy của bạn!`, 'info');
+    } finally {
+        btn.disabled = false; btn.textContent = '🚀 Lưu & Gửi tặng bộ đề';
+    }
+});
+
+// ==========================================
+// 7. VISUAL VIEWPORT, CANVAS DPR & TỐC ĐỘ RƠI
+// ==========================================
+function syncVisualViewport() {
+    if (window.visualViewport) {
+        document.documentElement.style.setProperty('--vvh', `${Math.round(window.visualViewport.height)}px`);
+        window.scrollTo(0, 0);
+    } else {
+        document.documentElement.style.setProperty('--vvh', `${window.innerHeight}px`);
+    }
+    resizeCanvas();
+}
+
+function resizeCanvas() {
+    const rect = canvasContainer.getBoundingClientRect();
+    state.width = Math.max(280, Math.floor(rect.width));
+    state.height = Math.max(160, Math.floor(rect.height));
+    state.dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.floor(state.width * state.dpr);
+    canvas.height = Math.floor(state.height * state.dpr);
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+    state.ship.x = state.width / 2;
+    state.ship.y = state.height - (state.height < 350 ? 28 : 40);
+    initStars();
+}
+
+function initStars() {
+    state.stars = [];
+    const count = Math.max(36, Math.floor((state.width * state.height) / 5000));
+    for (let i = 0; i < count; i++) {
+        const layer = Math.random() < 0.3 ? 2 : 1; // 2 lớp parallax
+        state.stars.push({
+            x: Math.random() * state.width,
+            y: Math.random() * state.height,
+            size: layer === 2 ? Math.random() * 2 + 1.1 : Math.random() * 1.2 + 0.5,
+            speed: layer === 2 ? 48 + Math.random() * 28 : 16 + Math.random() * 18,
+            alpha: layer === 2 ? Math.random() * 0.6 + 0.4 : Math.random() * 0.4 + 0.2
+        });
+    }
+}
+
+window.addEventListener('resize', resizeCanvas);
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncVisualViewport);
+    window.visualViewport.addEventListener('scroll', syncVisualViewport);
+}
+
+function setSpeedMultiplier(val) {
+    const clamped = Math.max(0.5, Math.min(3.0, parseFloat(val)));
+    state.speedMultiplier = clamped;
+    const text = clamped.toFixed(1) + 'x';
+    hudSpeedSlider.value = clamped; hudSpeedVal.textContent = text;
+    startSpeedSlider.value = clamped; startSpeedVal.textContent = text;
+    popoverSpeedSlider.value = clamped; popoverSpeedVal.textContent = text;
+    btnMobileSpeed.textContent = `⚡ ${text}`;
+    presetBtns.forEach(btn => btn.classList.toggle('active', Math.abs(parseFloat(btn.dataset.speed) - clamped) < 0.05));
+}
+
+hudSpeedSlider.addEventListener('input', e => setSpeedMultiplier(e.target.value));
+startSpeedSlider.addEventListener('input', e => setSpeedMultiplier(e.target.value));
+popoverSpeedSlider.addEventListener('input', e => setSpeedMultiplier(e.target.value));
+presetBtns.forEach(btn => btn.addEventListener('click', () => { setSpeedMultiplier(btn.dataset.speed); speedPopover.classList.remove('open'); }));
+btnMobileSpeed.addEventListener('click', e => { e.stopPropagation(); speedPopover.classList.toggle('open'); });
+document.addEventListener('click', e => { if (!speedPopover.contains(e.target) && e.target !== btnMobileSpeed) speedPopover.classList.remove('open'); });
+
+// ==========================================
+// 8. HIỂN THỊ NGHĨA DỊCH TIẾNG VIỆT & LIVE STRIP
+// ==========================================
+function showTranslationFeedback(word, meaning, x, y) {
+    // 1. Translation Banner phía trên + nút phát âm
+    state.lastBannerWord = word;
+    meaningBannerWord.textContent = word;
+    meaningBannerText.textContent = meaning;
+    meaningBanner.classList.remove('show');
+    void meaningBanner.offsetWidth;
+    meaningBanner.classList.add('show');
+    clearTimeout(state.bannerTimeout);
+    state.bannerTimeout = setTimeout(() => meaningBanner.classList.remove('show'), 3600);
+
+    // 2. Dải lịch sử 3 từ vừa hạ gần nhất (Recent Chips)
+    state.recentMeanings.unshift({ word, meaning });
+    state.recentMeanings = state.recentMeanings.slice(0, 3);
+    renderRecentChips();
+
+    // 3. Popup nổi trực tiếp tại vị trí con gà vừa nổ (~2.2s)
+    state.meaningPopups.push({
+        x: Math.max(85, Math.min(state.width - 85, x)),
+        y: Math.max(80, y),
+        word: word.toUpperCase(),
+        meaning,
+        life: 2.2,
+        maxLife: 2.2
+    });
+
+    // 4. Tự động đọc phát âm tiếng Anh nếu người chơi bật nút
+    if (state.autoSpeak) speakEnglish(word);
+}
+
+function renderRecentChips() {
+    recentChips.innerHTML = '';
+    state.recentMeanings.forEach(item => {
+        const chip = document.createElement('div');
+        chip.className = 'meaning-chip';
+        chip.title = 'Chạm để nghe phát âm tiếng Anh';
+        const cw = document.createElement('span');
+        cw.className = 'cw';
+        cw.textContent = item.word;
+        const sep = document.createElement('span');
+        sep.style.color = '#64748b';
+        sep.textContent = ':';
+        const cm = document.createElement('span');
+        cm.className = 'cm';
+        cm.textContent = item.meaning;
+        chip.appendChild(cw); chip.appendChild(sep); chip.appendChild(cm);
+        chip.addEventListener('click', () => speakEnglish(item.word));
+        recentChips.appendChild(chip);
+    });
+}
+
+btnBannerSpeak.addEventListener('click', () => speakEnglish(state.lastBannerWord));
+
+function pulseKeyDot(isOk) {
+    keyDot.className = 'key-dot ' + (isOk ? 'ok' : 'err');
+    clearTimeout(state.keyDotTimeout);
+    state.keyDotTimeout = setTimeout(() => { keyDot.className = 'key-dot'; }, 240);
+}
+
+function updateLiveTypingStrip() {
+    liveCombo.textContent = `Combo x${state.combo}`;
+    const minutes = state.elapsedPlayTime / 60000;
+    const cpm = minutes >= 0.02 ? Math.round(state.correctChars / minutes) : 0;
+    const wpm = Math.round(cpm / 5);
+    liveSpeed.textContent = `${wpm} WPM / ${cpm} CPM`;
+
+    liveWordChars.innerHTML = '';
+    const c = state.lockedChicken;
+    if (!c) {
+        const ph = document.createElement('span');
+        ph.className = 'ch-placeholder';
+        ph.textContent = 'Gõ 1 ký tự để khóa & bắn gà ngay...';
+        liveWordChars.appendChild(ph);
+        return;
+    }
+
+    const done = document.createElement('span');
+    done.className = 'ch-done';
+    done.textContent = c.word.slice(0, c.typedIndex);
+
+    const next = document.createElement('span');
+    next.className = 'ch-next';
+    next.textContent = c.word[c.typedIndex] || '';
+
+    const rest = document.createElement('span');
+    rest.className = 'ch-rest';
+    rest.textContent = c.word.slice(c.typedIndex + 1);
+
+    liveWordChars.appendChild(done);
+    liveWordChars.appendChild(next);
+    liveWordChars.appendChild(rest);
+}
+
+// ==========================================
+// 9. SINH GÀ, BẮN LASER & ĐIỀU KHIỂN GAME
+// ==========================================
+function getResponsiveFontSize() {
+    if (state.width < 400) return 14;
+    if (state.width < 600) return 15;
+    return 17;
+}
+
+function spawnChicken() {
+    const deck = getActiveDeck();
+    const words = deck.words;
+    const usedFirstLetters = new Set(state.chickens.map(c => c.word[0]));
+    let candidates = words.filter(item => !usedFirstLetters.has(item.word[0]));
+    if (candidates.length === 0) candidates = words;
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+
+    const fontSize = getResponsiveFontSize();
+    ctx.font = `bold ${fontSize}px "Consolas", "Courier New", monospace`;
+    const boxHalfW = ctx.measureText(chosen.word).width / 2 + 18;
+    const safeMinX = Math.max(44, boxHalfW);
+    const safeMaxX = Math.max(safeMinX + 4, state.width - safeMinX);
+    const x = safeMinX + Math.random() * (safeMaxX - safeMinX);
+
+    const heightScale = Math.max(0.58, Math.min(1.15, state.height / 600));
+    const baseSpeed = (36 + (state.wave - 1) * 5.5 + Math.random() * 11) * heightScale;
+    const colors = ['#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#34d399'];
+
+    state.chickens.push({
+        x, y: -28,
+        word: chosen.word,
+        meaning: chosen.meaning,
+        typedIndex: 0,
+        baseSpeed,
+        wobblePhase: Math.random() * Math.PI * 2,
+        wingPhase: Math.random() * Math.PI * 2,
+        suitColor: colors[Math.floor(Math.random() * colors.length)],
+        hitFlash: 0,
+        errorFlash: 0
+    });
+}
+
+function createLaser(targetX, targetY) {
+    const noseDist = 22;
+    const startX = state.ship.x + Math.cos(state.ship.angle) * noseDist;
+    const startY = state.ship.y + Math.sin(state.ship.angle) * noseDist;
+    state.lasers.push({ x1: startX, y1: startY, x2: targetX, y2: targetY, life: 0.13, maxLife: 0.13 });
+
+    for (let i = 0; i < 6; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 50 + Math.random() * 95;
+        state.particles.push({
+            x: targetX, y: targetY,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            size: Math.random() * 2.8 + 1.4, color: '#ffd166', life: 0.24, maxLife: 0.24
+        });
+    }
+}
+
+function createExplosion(x, y, color) {
+    const palette = [color, '#ffd166', '#39ff88', '#f97316', '#ffffff'];
+    for (let i = 0; i < 22; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 60 + Math.random() * 200;
+        state.particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            size: Math.random() * 4.2 + 1.8,
+            color: palette[Math.floor(Math.random() * palette.length)],
+            life: 0.42 + Math.random() * 0.25, maxLife: 0.67
+        });
+    }
+}
+
+function startGame() {
+    sound.init();
+    state.status = 'playing';
+    state.score = 0;
+    state.wave = 1;
+    state.lives = state.maxLives;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.kills = 0;
+    state.correctChars = 0;
+    state.totalKeystrokes = 0;
+    state.elapsedPlayTime = 0;
+    state.reviewWords = [];
+    state.recentMeanings = [];
+    state.chickens = [];
+    state.lasers = [];
+    state.particles = [];
+    state.meaningPopups = [];
+    state.floatingTexts = [];
+    state.lockedChicken = null;
+    state.spawnTimer = 0.2;
+    state.shakeTime = 0;
+    state.redFlash = 0;
+    meaningBanner.classList.remove('show');
+    renderRecentChips();
+    resetInputBuffer();
+
+    startOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    spawnChicken();
+    updateHUD();
+    updateLiveTypingStrip();
+}
+
+function goToMenu() {
+    state.status = 'start';
+    meaningBanner.classList.remove('show');
+    pauseOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    startOverlay.classList.remove('hidden');
+    typingInput.blur();
+    document.getElementById('bestScoreBadge').textContent = `🏆 Kỷ lục: ${state.bestScore}`;
+    renderDeckLists();
+}
+
+function togglePause() {
+    if (state.status === 'playing') {
+        state.status = 'paused';
+        renderVocabReview(document.getElementById('pauseVocabList'), state.reviewWords, 'Chưa có từ nào trong ván này.');
+        pauseOverlay.classList.remove('hidden');
+    } else if (state.status === 'paused') {
+        state.status = 'playing';
+        pauseOverlay.classList.add('hidden');
+        lastFrameTime = performance.now();
+    }
+}
+
+function triggerGameOver() {
+    state.status = 'gameover';
+    if (state.score > state.bestScore) {
+        state.bestScore = state.score;
+        saveBestScore(state.bestScore);
+    }
+    const deck = getActiveDeck();
+    const minutes = state.elapsedPlayTime / 60000;
+    const wpm = minutes >= 0.02 ? Math.round((state.correctChars / 5) / minutes) : 0;
+    const accuracy = state.totalKeystrokes > 0 ? Math.round((state.correctChars / state.totalKeystrokes) * 100) : 100;
+
+    document.getElementById('gameOverDeckInfo').textContent = `Bộ đề: ${deck.name} (Tác giả: ${deck.author})`;
+    document.getElementById('resScore').textContent = state.score;
+    document.getElementById('resBest').textContent = state.bestScore;
+    document.getElementById('resWave').textContent = state.wave;
+    document.getElementById('resWpm').textContent = wpm;
+    document.getElementById('resAccuracy').textContent = accuracy + '%';
+    document.getElementById('resMaxCombo').textContent = 'x' + state.maxCombo;
+
+    renderVocabReview(document.getElementById('gameOverVocabList'), state.reviewWords, 'Chưa có từ nào được ghi nhận.');
+    typingInput.blur();
+    updateHUD();
+    gameOverOverlay.classList.remove('hidden');
+}
+
+function updateHUD() {
+    hudScore.textContent = state.score;
+    hudWave.textContent = state.wave;
+    hudLives.textContent = '♥'.repeat(Math.max(0, state.lives)) + '♡'.repeat(Math.max(0, state.maxLives - state.lives));
+}
+
+function recordReviewWord(word, meaning, missed) {
+    const existing = state.reviewWords.find(item => item.word === word);
+    if (existing) {
+        existing.missed = missed;
+        if (!missed) existing.count = (existing.count || 1) + 1;
+    } else {
+        state.reviewWords.unshift({ word, meaning, missed, count: missed ? 0 : 1 });
+    }
+}
+
+/* =========================================================
+   XỬ LÝ TỪNG KÝ TỰ TỨC THÌ (KHÔNG CHỜ GÕ HẾT TỪ / ENTER)
+   ========================================================= */
+function processChar(rawChar) {
+    if (state.status !== 'playing' || !rawChar) return;
+
+    // Phát hiện ký tự tiếng Việt có dấu bất thường (Unikey/Telex)
+    if (/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(rawChar)) {
+        showImeTip();
+        return;
+    }
+
+    const key = rawChar.toLowerCase();
+    if (!/^[a-z0-9\s\-']$/.test(key)) return;
+
+    state.totalKeystrokes++;
+
+    // Chưa khóa gà: tự khóa con gà khớp ký tự đầu và ở gần đáy màn hình nhất
+    if (!state.lockedChicken) {
+        let bestTarget = null;
+        for (const chicken of state.chickens) {
+            if (chicken.word[0] === key) {
+                if (!bestTarget || chicken.y > bestTarget.y) bestTarget = chicken;
+            }
+        }
+        if (bestTarget) {
+            state.lockedChicken = bestTarget;
+        } else {
+            onMistype(null);
+            return;
+        }
+    }
+
+    const target = state.lockedChicken;
+    if (key === target.word[target.typedIndex]) {
+        target.typedIndex++;
+        target.hitFlash = 0.12;
+        state.correctChars++;
+        state.combo++;
+        if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+        state.ship.angle = Math.atan2(target.y - state.ship.y, target.x - state.ship.x);
+        state.ship.recoil = 5.5;
+        createLaser(target.x, target.y);
+        sound.playLaser(state.combo);
+        pulseKeyDot(true);
+
+        // Đẩy lùi nhẹ con gà khi trúng đạn
+        target.y = Math.max(-18, target.y - 4.5);
+
+        if (target.typedIndex >= target.word.length) {
+            destroyChicken(target);
+        }
+    } else {
+        // Không xóa mất tiến độ các ký tự đã bắn trúng!
+        onMistype(target);
+    }
+
+    updateHUD();
+    updateLiveTypingStrip();
+}
+
+function onMistype(target) {
+    state.combo = 0;
+    state.shakeTime = 0.1;
+    state.redFlash = 0.14;
+    if (target) target.errorFlash = 0.22;
+    sound.playError();
+    pulseKeyDot(false);
+    updateLiveTypingStrip();
+}
+
+function destroyChicken(chicken) {
+    const idx = state.chickens.indexOf(chicken);
+    if (idx !== -1) state.chickens.splice(idx, 1);
+
+    // Mở khóa mục tiêu ngay lập tức (độ trễ = 0ms) để phím tiếp theo khóa gà mới liền mạch
+    state.lockedChicken = null;
+    state.kills++;
+
+    const newWave = 1 + Math.floor(state.kills / 8);
+    if (newWave > state.wave) {
+        state.wave = newWave;
+        sound.playWaveUp();
+        state.floatingTexts.push({ x: state.width / 2, y: state.height / 2, text: `🔥 MÀN ${state.wave}!`, color: '#c084fc', life: 1.1, maxLife: 1.1 });
+    }
+
+    const gained = chicken.word.length * 10 + Math.min(100, state.combo * 2);
+    state.score += gained;
+
+    recordReviewWord(chicken.word, chicken.meaning, false);
+    showTranslationFeedback(chicken.word, chicken.meaning, chicken.x, chicken.y);
+    createExplosion(chicken.x, chicken.y, chicken.suitColor);
+    sound.playExplosion();
+
+    // Nếu màn hình trống hoặc ít gà, spawn sớm hơn để gõ liên tục không bị khựng
+    if (state.chickens.length < 2) state.spawnTimer = Math.min(state.spawnTimer, 0.25);
+
+    updateLiveTypingStrip();
+}
+
+/* =========================================================
+   CƠ CHẾ DIFF THEO prevValue TRÊN MOBILE (Gboard / iOS Safari)
+   Đảm bảo trích xuất từng ký tự NGAY KHI CHẠM PHÍM, KHÔNG chờ Enter/Space
+   ========================================================= */
+let prevValue = '';
+let isComposing = false;
+
+function resetInputBuffer() {
+    prevValue = '';
+    typingInput.value = '';
+}
+
+function handleIncrementalInput(newValue) {
+    if (state.status !== 'playing') {
+        resetInputBuffer();
+        return;
+    }
+
+    if (newValue.length > prevValue.length) {
+        // Lấy phần ký tự vừa thêm vào (xử lý cả gõ 1 phím lẫn chuỗi ngắn)
+        const added = newValue.startsWith(prevValue)
+            ? newValue.slice(prevValue.length)
+            : newValue.slice(-1);
+        for (const ch of added) {
+            processChar(ch);
+        }
+    }
+    prevValue = newValue;
+
+    // Dọn giá trị an toàn khi không compose hoặc quá 16 ký tự để tránh lỗi bộ gõ Android
+    if (!isComposing && prevValue.length > 0) {
+        resetInputBuffer();
+    } else if (prevValue.length > 16) {
+        resetInputBuffer();
+    }
+}
+
+typingInput.addEventListener('compositionstart', () => { isComposing = true; });
+typingInput.addEventListener('compositionupdate', (e) => {
+    if (state.status === 'playing' && typeof e.data === 'string') {
+        handleIncrementalInput(e.data);
+    }
+});
+typingInput.addEventListener('compositionend', (e) => {
+    isComposing = false;
+    if (state.status === 'playing' && typeof e.data === 'string' && e.data.length > prevValue.length) {
+        handleIncrementalInput(e.data);
+    }
+    resetInputBuffer();
+});
+typingInput.addEventListener('input', () => {
+    handleIncrementalInput(typingInput.value);
+});
+typingInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        state.lockedChicken = null;
+        resetInputBuffer();
+        updateLiveTypingStrip();
+    }
+});
+
+// Trên MÁY TÍNH: bắt trực tiếp keydown khi không focus vào ô nhập
+window.addEventListener('keydown', (e) => {
+    if (state.status !== 'playing') return;
+    if (document.activeElement === typingInput) return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'Escape') {
+        state.lockedChicken = null;
+        updateLiveTypingStrip();
+        return;
+    }
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === 'Unidentified' || e.keyCode === 229) {
+        showImeTip();
+        return;
+    }
+    if (e.key.length === 1) {
+        e.preventDefault();
+        processChar(e.key);
+    }
+});
+
+canvas.addEventListener('click', () => { if (state.status === 'playing') typingInput.focus(); });
+document.getElementById('btnOpenKeyboard').addEventListener('click', () => typingInput.focus());
+document.getElementById('btnCancelLock').addEventListener('click', () => {
+    state.lockedChicken = null;
+    resetInputBuffer();
+    updateLiveTypingStrip();
+    if (state.status === 'playing') typingInput.focus();
+});
+
+document.getElementById('btnStartGame').addEventListener('click', startGame);
+document.getElementById('btnPlayAgain').addEventListener('click', startGame);
+document.getElementById('btnResumeGame').addEventListener('click', togglePause);
+document.getElementById('btnMenu').addEventListener('click', goToMenu);
+document.getElementById('btnPauseToMenu').addEventListener('click', goToMenu);
+document.getElementById('btnOverToMenu').addEventListener('click', goToMenu);
+document.getElementById('btnPause').addEventListener('click', togglePause);
+
+document.getElementById('btnSound').addEventListener('click', (e) => {
+    sound.enabled = !sound.enabled;
+    e.currentTarget.innerHTML = sound.enabled ? '🔊<span class="btn-label"> Âm</span>' : '🔇<span class="btn-label"> Tắt</span>';
+});
+document.getElementById('btnAutoSpeak').addEventListener('click', (e) => {
+    state.autoSpeak = !state.autoSpeak;
+    e.currentTarget.classList.toggle('active-toggle', state.autoSpeak);
+    showToast(state.autoSpeak ? '🗣 Đã BẬT tự động đọc phát âm tiếng Anh' : '🔇 Đã TẮT tự động đọc phát âm', 'info');
+});
+
+// ==========================================
+// 10. VÒNG LẶP CẬP NHẬT & VẼ CANVAS
+// ==========================================
+function update(dt) {
+    for (const s of state.stars) {
+        s.y += s.speed * (state.status === 'playing' ? state.speedMultiplier * 0.7 + 0.3 : 0.4) * dt;
+        if (s.y > state.height) { s.y = -4; s.x = Math.random() * state.width; }
+    }
+
+    if (state.status !== 'playing') return;
+    state.elapsedPlayTime += dt * 1000;
+
+    if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+    if (state.redFlash > 0) state.redFlash = Math.max(0, state.redFlash - dt);
+    if (state.ship.recoil > 0) state.ship.recoil = Math.max(0, state.ship.recoil - dt * 34);
+
+    state.spawnTimer -= dt;
+    const maxOnScreen = state.width < 460 ? Math.min(5, 2 + state.wave) : Math.min(8, 3 + state.wave);
+    if (state.spawnTimer <= 0 && state.chickens.length < maxOnScreen) {
+        spawnChicken();
+        const baseInterval = Math.max(0.85, 2.0 - (state.wave - 1) * 0.14);
+        state.spawnTimer = baseInterval / Math.max(0.7, Math.sqrt(state.speedMultiplier));
+    }
+
+    const dangerY = state.ship.y - 12;
+    for (let i = state.chickens.length - 1; i >= 0; i--) {
+        const c = state.chickens[i];
+        c.y += c.baseSpeed * state.speedMultiplier * dt;
+        c.wobblePhase += dt * 2.5;
+        c.wingPhase += dt * 12;
+        if (c.hitFlash > 0) c.hitFlash -= dt;
+        if (c.errorFlash > 0) c.errorFlash -= dt;
+
+        if (c.y >= dangerY) {
+            if (state.lockedChicken === c) state.lockedChicken = null;
+            recordReviewWord(c.word, c.meaning, true);
+            state.chickens.splice(i, 1);
+
+            state.lives--;
+            state.combo = 0;
+            state.shakeTime = 0.25;
+            state.redFlash = 0.35;
+            createExplosion(c.x, dangerY, '#f43f5e');
+            sound.playDamage();
+            updateHUD();
+            updateLiveTypingStrip();
+
+            if (state.lives <= 0) { triggerGameOver(); return; }
+        }
+    }
+
+    state.ship.targetAngle = state.lockedChicken
+        ? Math.atan2(state.lockedChicken.y - state.ship.y, state.lockedChicken.x - state.ship.x)
+        : -Math.PI / 2;
+    state.ship.angle += (state.ship.targetAngle - state.ship.angle) * Math.min(1, dt * 18);
+
+    for (let i = state.lasers.length - 1; i >= 0; i--) {
+        state.lasers[i].life -= dt;
+        if (state.lasers[i].life <= 0) state.lasers.splice(i, 1);
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.vx *= 0.96; p.vy *= 0.96;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    for (let i = state.meaningPopups.length - 1; i >= 0; i--) {
+        const mp = state.meaningPopups[i];
+        mp.y -= 26 * dt;
+        mp.life -= dt;
+        if (mp.life <= 0) state.meaningPopups.splice(i, 1);
+    }
+
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= 40 * dt; ft.life -= dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+}
+
+function render() {
+    ctx.save();
+    if (state.shakeTime > 0) {
+        const mag = state.shakeTime * 18;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    ctx.fillStyle = '#040712';
+    ctx.fillRect(0, 0, state.width, state.height);
+
+    for (const s of state.stars) {
+        ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Vạch nguy hiểm
+    const dangerY = state.ship.y - 12;
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.25)';
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(0, dangerY); ctx.lineTo(state.width, dangerY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Đường ngắm laser mờ nối từ phi thuyền tới gà đang khóa
+    if (state.lockedChicken && state.status === 'playing') {
+        const lc = state.lockedChicken;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.32)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(state.ship.x, state.ship.y);
+        ctx.lineTo(lc.x + Math.sin(lc.wobblePhase) * (state.width < 420 ? 3 : 6), lc.y);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Tia laser bắn trúng
+    for (const l of state.lasers) {
+        const alpha = l.life / l.maxLife;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${alpha})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+    }
+
+    // Vẽ gà (gà đang khóa vẽ sau cùng để nổi bật trên cùng)
+    const sorted = [...state.chickens].sort((a, b) => (a === state.lockedChicken ? 1 : b === state.lockedChicken ? -1 : 0));
+    for (const c of sorted) drawSpaceChicken(c, c === state.lockedChicken);
+
+    // Hạt nổ
+    for (const p of state.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Popup nghĩa tiếng Việt nổi trực tiếp tại vị trí con gà vừa nổ (~2.2s)
+    for (const mp of state.meaningPopups) {
+        const alpha = Math.min(1, (mp.life / mp.maxLife) * 2.2);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = 'bold 13px "Consolas", monospace';
+        const wWidth = ctx.measureText(mp.word).width;
+        ctx.font = 'bold 15px system-ui, -apple-system, sans-serif';
+        const mWidth = ctx.measureText(mp.meaning).width;
+        const boxW = Math.max(wWidth, mWidth) + 24;
+        const boxH = 44;
+
+        ctx.fillStyle = 'rgba(10, 17, 34, 0.92)';
+        ctx.strokeStyle = '#2dd4bf';
+        ctx.lineWidth = 1.6;
+        drawRoundRect(ctx, mp.x - boxW / 2, mp.y - boxH / 2, boxW, boxH, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 13px "Consolas", monospace';
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText(mp.word, mp.x, mp.y - 9);
+
+        ctx.font = 'bold 15px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = '#39ff88';
+        ctx.fillText(mp.meaning, mp.x, mp.y + 10);
+        ctx.restore();
+    }
+
+    for (const ft of state.floatingTexts) {
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = 'bold 18px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    drawPlayerShip();
+    ctx.restore();
+
+    if (state.redFlash > 0) {
+        ctx.fillStyle = `rgba(244, 63, 94, ${state.redFlash * 0.42})`;
+        ctx.fillRect(0, 0, state.width, state.height);
+    }
+}
+
+function drawSpaceChicken(c, isLocked) {
+    const scale = state.width < 420 ? 0.84 : 1.0;
+    const drawX = c.x + Math.sin(c.wobblePhase) * (state.width < 420 ? 3 : 6);
+    const drawY = c.y;
+
+    ctx.save();
+    ctx.translate(drawX, drawY);
+    ctx.scale(scale, scale);
+
+    if (isLocked) {
+        const pulse = 31 + Math.sin(performance.now() * 0.014) * 3;
+        ctx.strokeStyle = c.errorFlash > 0 ? '#f43f5e' : '#ffd166';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(0, 0, pulse, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    const wingY = Math.sin(c.wingPhase) * 5;
+    ctx.fillStyle = c.hitFlash > 0 ? '#ffffff' : '#f8fafc';
+    ctx.beginPath(); ctx.ellipse(-18, 2 + wingY, 8.5, 4.5, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(18, 2 + wingY, 8.5, 4.5, 0.3, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = c.hitFlash > 0 ? '#ffffff' : c.suitColor;
+    ctx.beginPath(); ctx.ellipse(0, 6, 14, 12, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = c.hitFlash > 0 ? '#fef08a' : '#ffffff';
+    ctx.beginPath(); ctx.arc(0, -6, 11.5, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(-4, -16, 3.8, 0, Math.PI * 2);
+    ctx.arc(0, -18, 4.2, 0, Math.PI * 2);
+    ctx.arc(4, -16, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(-4.2, -7, 2.1, 0, Math.PI * 2); ctx.arc(4.2, -7, 2.1, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath(); ctx.moveTo(-3.5, -3); ctx.lineTo(3.5, -3); ctx.lineTo(0, 2); ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.16)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, -6, 15.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // Vẽ từng ký tự từ tiếng Anh rõ ràng: đã gõ (#39ff88), ký tự kế (#ffd166 + gạch chân), còn lại trắng
+    const fontSize = getResponsiveFontSize();
+    ctx.font = `bold ${fontSize}px "Consolas", "Courier New", monospace`;
+    const totalW = ctx.measureText(c.word).width;
+    const boxW = totalW + 18;
+    const boxH = fontSize + 12;
+    const boxY = drawY + 24 * scale;
+
+    ctx.save();
+    ctx.fillStyle = isLocked ? 'rgba(10, 17, 34, 0.96)' : 'rgba(10, 17, 34, 0.84)';
+    ctx.strokeStyle = c.errorFlash > 0 ? '#f43f5e' : (isLocked ? '#ffd166' : 'rgba(148, 163, 184, 0.45)');
+    ctx.lineWidth = isLocked ? 2 : 1;
+    drawRoundRect(ctx, drawX - boxW / 2, boxY, boxW, boxH, 8);
+    ctx.fill(); ctx.stroke();
+
+    const startX = drawX - totalW / 2;
+    const midY = boxY + boxH / 2 + 1;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    const typedPart = c.word.slice(0, c.typedIndex);
+    const nextChar = c.word[c.typedIndex] || '';
+    const remainPart = c.word.slice(c.typedIndex + 1);
+
+    let cursorX = startX;
+    if (typedPart) {
+        ctx.fillStyle = '#39ff88';
+        ctx.fillText(typedPart, cursorX, midY);
+        cursorX += ctx.measureText(typedPart).width;
+    }
+    if (nextChar) {
+        const nextW = ctx.measureText(nextChar).width;
+        ctx.fillStyle = isLocked ? '#ffd166' : '#ffffff';
+        ctx.fillText(nextChar, cursorX, midY);
+        if (isLocked) {
+            // Gạch chân vàng sáng dưới ký tự tiếp theo cần gõ
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(cursorX - 1, midY + fontSize / 2 - 1, nextW + 2, 2.5);
+        }
+        cursorX += nextW;
+    }
+    if (remainPart) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(remainPart, cursorX, midY);
+    }
+    ctx.restore();
+}
+
+function drawPlayerShip() {
+    const scale = state.width < 420 ? 0.85 : 1.0;
+    ctx.save();
+    ctx.translate(state.ship.x, state.ship.y);
+    ctx.rotate(state.ship.angle + Math.PI / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(0, state.ship.recoil);
+
+    const flameH = 9 + Math.random() * 8;
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath(); ctx.moveTo(-6, 15); ctx.lineTo(6, 15); ctx.lineTo(0, 15 + flameH); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(18, 15); ctx.lineTo(0, 9); ctx.lineTo(-18, 15); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath(); ctx.ellipse(0, -4, 4.5, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+
+function drawRoundRect(context, x, y, w, h, r) {
+    context.beginPath();
+    context.moveTo(x + r, y);
+    context.lineTo(x + w - r, y);
+    context.quadraticCurveTo(x + w, y, x + w, y + r);
+    context.lineTo(x + w, y + h - r);
+    context.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    context.lineTo(x + r, y + h);
+    context.quadraticCurveTo(x, y + h, x, y + h - r);
+    context.lineTo(x, y + r);
+    context.quadraticCurveTo(x, y, x + r, y);
+    context.closePath();
+}
+
+let lastFrameTime = 0;
+function gameLoop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastFrameTime) / 1000 || 0.016);
+    lastFrameTime = timestamp;
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    syncVisualViewport();
+    renderDeckLists();
+    initFirebaseCommunity();
+    lastFrameTime = performance.now();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
